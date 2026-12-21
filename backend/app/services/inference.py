@@ -202,6 +202,7 @@ async def run_assessment_prediction(visit_id: str, db: AsyncSession) -> PredictR
     vitals_raw = {
         "age": patient.age,
         "sex": 1 if str(patient.sex).upper() in ("M", "1", "MALE") else 0,
+        "cp": vitals.cp if vitals and vitals.cp is not None else 1,
         "trestbps": vitals.systolic_bp if vitals and vitals.systolic_bp else 130,
         "chol": vitals.chol if vitals and vitals.chol else 220,
         "fbs": vitals.fbs if vitals and vitals.fbs is not None else 0,

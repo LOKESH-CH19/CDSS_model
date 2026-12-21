@@ -91,14 +91,14 @@ def build_features(
         scaler = StandardScaler().fit(X_num)
     X_num_scaled = scaler.transform(X_num)
     
-    # 2. Build one-hot encoding deterministically
+    # 2. Build one-hot encoding deterministically (numeric comparison avoids '1' vs '1.0' mismatch)
     cat_feature_list = []
     for cat in CATEGORICAL:
         levels = KNOWN_CATEGORICAL_VALUES[cat]
-        series = df[cat].astype(str)
+        num_series = pd.to_numeric(df[cat], errors="coerce")
         for lvl in levels[1:]:
-            col_name = f"{cat}_{lvl}"
-            cat_feature_list.append((series == lvl).astype(np.float32).values.reshape(-1, 1))
+            lvl_num = float(lvl)
+            cat_feature_list.append((num_series == lvl_num).astype(np.float32).values.reshape(-1, 1))
             
     X_cat = np.hstack(cat_feature_list)
     X = np.hstack([X_num_scaled, X_cat]).astype(np.float32)
