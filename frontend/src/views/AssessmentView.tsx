@@ -35,8 +35,17 @@ export const AssessmentView: React.FC = () => {
     thal: 3,
   });
 
-  // Blood Upload State
+  // Blood Upload & Manual Entry State
   const [bloodUploading, setBloodUploading] = useState(false);
+  const [bloodManual, setBloodManual] = useState({
+    total_cholesterol: 210,
+    ldl: 130,
+    hdl: 45,
+    triglycerides: 150,
+    glucose: 100,
+    hba1c: 5.6,
+    crp: 1.5,
+  });
 
   // ECG Upload State
   const [ecgUploading, setEcgUploading] = useState(false);
@@ -54,18 +63,29 @@ export const AssessmentView: React.FC = () => {
       setAssessment(data);
       if (data.vitals) {
         setVitals({
-          systolic_bp: data.vitals.systolic_bp || 135,
-          diastolic_bp: data.vitals.diastolic_bp || 85,
-          chol: data.vitals.chol || 220,
-          thalach: data.vitals.thalach || 150,
-          oldpeak: data.vitals.oldpeak || 1.0,
-          cp: data.vitals.cp || 1,
-          fbs: data.vitals.fbs || 0,
-          restecg: data.vitals.restecg || 0,
-          exang: data.vitals.exang || 0,
-          slope: data.vitals.slope || 1,
-          ca: data.vitals.ca || 0,
-          thal: data.vitals.thal || 3,
+          systolic_bp: data.vitals.systolic_bp ?? 135,
+          diastolic_bp: data.vitals.diastolic_bp ?? 85,
+          chol: data.vitals.chol ?? 220,
+          thalach: data.vitals.thalach ?? 150,
+          oldpeak: data.vitals.oldpeak ?? 1.0,
+          cp: data.vitals.cp ?? 1,
+          fbs: data.vitals.fbs ?? 0,
+          restecg: data.vitals.restecg ?? 0,
+          exang: data.vitals.exang ?? 0,
+          slope: data.vitals.slope ?? 1,
+          ca: data.vitals.ca ?? 0,
+          thal: data.vitals.thal ?? 3,
+        });
+      }
+      if (data.blood_report) {
+        setBloodManual({
+          total_cholesterol: data.blood_report.total_cholesterol ?? 210,
+          ldl: data.blood_report.ldl ?? 130,
+          hdl: data.blood_report.hdl ?? 45,
+          triglycerides: data.blood_report.triglycerides ?? 150,
+          glucose: data.blood_report.glucose ?? 100,
+          hba1c: data.blood_report.hba1c ?? 5.6,
+          crp: data.blood_report.crp ?? 1.5,
         });
       }
     } catch (err) {
@@ -117,6 +137,34 @@ export const AssessmentView: React.FC = () => {
       alert(err.message || 'Simulation error');
     } finally {
       setBloodUploading(false);
+    }
+  };
+
+  const handleSaveManualBlood = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!visitId) return;
+    try {
+      setBloodUploading(true);
+      await confirmBloodValues(visitId, { ...bloodManual });
+      await loadAssessment(visitId);
+    } catch (err: any) {
+      alert(err.message || 'Error saving blood panel values');
+    } finally {
+      setBloodUploading(false);
+    }
+  };
+
+  const handleECGUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !visitId) return;
+    try {
+      setEcgUploading(true);
+      await uploadECG(visitId, file);
+      await loadAssessment(visitId);
+    } catch (err: any) {
+      alert(err.message || 'Error uploading ECG signal');
+    } finally {
+      setEcgUploading(false);
     }
   };
 
@@ -359,6 +407,83 @@ export const AssessmentView: React.FC = () => {
                 <option value={4}>4: Asymptomatic</option>
               </select>
             </div>
+
+            <div>
+              <label className="form-label">Fasting Blood Sugar &gt; 120 mg/dL (fbs)</label>
+              <select
+                value={vitals.fbs}
+                onChange={(e) => setVitals({ ...vitals, fbs: parseInt(e.target.value) })}
+                className="form-input"
+              >
+                <option value={0}>0: No (≤ 120 mg/dL)</option>
+                <option value={1}>1: Yes (&gt; 120 mg/dL)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Resting ECG Result (restecg)</label>
+              <select
+                value={vitals.restecg}
+                onChange={(e) => setVitals({ ...vitals, restecg: parseInt(e.target.value) })}
+                className="form-input"
+              >
+                <option value={0}>0: Normal</option>
+                <option value={1}>1: ST-T Wave Abnormality</option>
+                <option value={2}>2: Left Ventricular Hypertrophy</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Exercise-Induced Angina (exang)</label>
+              <select
+                value={vitals.exang}
+                onChange={(e) => setVitals({ ...vitals, exang: parseInt(e.target.value) })}
+                className="form-input"
+              >
+                <option value={0}>0: No</option>
+                <option value={1}>1: Yes</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Peak Exercise ST Slope (slope)</label>
+              <select
+                value={vitals.slope}
+                onChange={(e) => setVitals({ ...vitals, slope: parseInt(e.target.value) })}
+                className="form-input"
+              >
+                <option value={1}>1: Upsloping</option>
+                <option value={2}>2: Flat</option>
+                <option value={3}>3: Downsloping</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Major Vessels Colored (ca, 0–3)</label>
+              <select
+                value={vitals.ca}
+                onChange={(e) => setVitals({ ...vitals, ca: parseFloat(e.target.value) })}
+                className="form-input"
+              >
+                <option value={0}>0</option>
+                <option value={1}>1</option>
+                <option value={2}>2</option>
+                <option value={3}>3</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Thalassemia (thal)</label>
+              <select
+                value={vitals.thal}
+                onChange={(e) => setVitals({ ...vitals, thal: parseFloat(e.target.value) })}
+                className="form-input"
+              >
+                <option value={3}>3: Normal</option>
+                <option value={6}>6: Fixed Defect</option>
+                <option value={7}>7: Reversible Defect</option>
+              </select>
+            </div>
           </div>
 
           <div className="flex justify-end pt-4 border-t border-white/10">
@@ -409,6 +534,38 @@ export const AssessmentView: React.FC = () => {
             </label>
           </div>
 
+          {/* Manual Blood Panel Entry */}
+          <form onSubmit={handleSaveManualBlood} className="space-y-4 pt-4 border-t border-white/10">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-sky-400 uppercase tracking-wider">Or Enter Custom Lab Values Manually</h4>
+              <button type="submit" disabled={bloodUploading} className="btn btn-primary text-xs py-1.5 px-4">
+                {bloodUploading ? 'Saving...' : 'Save Blood Panel'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { key: 'total_cholesterol', label: 'Total Chol (mg/dL)', step: '1' },
+                { key: 'ldl', label: 'LDL (mg/dL)', step: '1' },
+                { key: 'hdl', label: 'HDL (mg/dL)', step: '1' },
+                { key: 'triglycerides', label: 'Triglycerides (mg/dL)', step: '1' },
+                { key: 'glucose', label: 'Glucose (mg/dL)', step: '1' },
+                { key: 'hba1c', label: 'HbA1c (%)', step: '0.1' },
+                { key: 'crp', label: 'hs-CRP (mg/L)', step: '0.1' },
+              ].map(({ key, label, step }) => (
+                <div key={key}>
+                  <label className="form-label text-[11px]">{label}</label>
+                  <input
+                    type="number"
+                    step={step}
+                    value={(bloodManual as any)[key]}
+                    onChange={(e) => setBloodManual({ ...bloodManual, [key]: parseFloat(e.target.value) || 0 })}
+                    className="form-input text-xs"
+                  />
+                </div>
+              ))}
+            </div>
+          </form>
+
           {/* Extracted Values Table */}
           {assessment.blood_report && (
             <div className="space-y-3 pt-4 border-t border-white/10">
@@ -449,14 +606,21 @@ export const AssessmentView: React.FC = () => {
               </p>
             </div>
 
-            <button
-              onClick={handleSimulateECG}
-              disabled={ecgUploading}
-              className="btn btn-outline-cyan text-xs flex items-center gap-1.5"
-            >
-              <Waves className="w-3.5 h-3.5" />
-              1-Click Simulate Synthetic ECG
-            </button>
+            <div className="flex items-center gap-2">
+              <label className="btn btn-primary text-xs cursor-pointer inline-flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" />
+                Upload ECG (CSV/TXT/NPY)
+                <input type="file" accept=".csv,.txt,.npy" onChange={handleECGUpload} className="hidden" />
+              </label>
+              <button
+                onClick={handleSimulateECG}
+                disabled={ecgUploading}
+                className="btn btn-outline-cyan text-xs flex items-center gap-1.5"
+              >
+                <Waves className="w-3.5 h-3.5" />
+                1-Click Simulate Synthetic ECG
+              </button>
+            </div>
           </div>
 
           {/* Interactive Recharts ECG Waveform */}
