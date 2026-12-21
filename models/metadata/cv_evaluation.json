@@ -1,0 +1,457 @@
+{
+  "n_splits": 5,
+  "epochs_per_fold": 50,
+  "data_mode": "synthetic_paired_demo",
+  "summary": {
+    "Patient only": {
+      "auroc": {
+        "mean": 0.8694,
+        "std": 0.0246
+      },
+      "auprc": {
+        "mean": 0.8545,
+        "std": 0.0171
+      },
+      "sensitivity": {
+        "mean": 0.7622,
+        "std": 0.1011
+      },
+      "specificity": {
+        "mean": 0.7873,
+        "std": 0.0733
+      },
+      "f1_score": {
+        "mean": 0.7548,
+        "std": 0.0516
+      },
+      "brier_score": {
+        "mean": 0.1583,
+        "std": 0.0234
+      },
+      "ece": {
+        "mean": 0.1287,
+        "std": 0.0384
+      }
+    },
+    "Patient + Blood": {
+      "auroc": {
+        "mean": 0.8858,
+        "std": 0.0263
+      },
+      "auprc": {
+        "mean": 0.8913,
+        "std": 0.0197
+      },
+      "sensitivity": {
+        "mean": 0.7622,
+        "std": 0.096
+      },
+      "specificity": {
+        "mean": 0.8239,
+        "std": 0.0942
+      },
+      "f1_score": {
+        "mean": 0.7726,
+        "std": 0.0577
+      },
+      "brier_score": {
+        "mean": 0.1469,
+        "std": 0.0233
+      },
+      "ece": {
+        "mean": 0.1287,
+        "std": 0.0368
+      }
+    },
+    "Patient + ECG": {
+      "auroc": {
+        "mean": 0.882,
+        "std": 0.0195
+      },
+      "auprc": {
+        "mean": 0.868,
+        "std": 0.0159
+      },
+      "sensitivity": {
+        "mean": 0.7622,
+        "std": 0.0876
+      },
+      "specificity": {
+        "mean": 0.7998,
+        "std": 0.104
+      },
+      "f1_score": {
+        "mean": 0.7621,
+        "std": 0.038
+      },
+      "brier_score": {
+        "mean": 0.1508,
+        "std": 0.0198
+      },
+      "ece": {
+        "mean": 0.1141,
+        "std": 0.0336
+      }
+    },
+    "Patient + Blood + ECG": {
+      "auroc": {
+        "mean": 0.8965,
+        "std": 0.0206
+      },
+      "auprc": {
+        "mean": 0.8952,
+        "std": 0.0141
+      },
+      "sensitivity": {
+        "mean": 0.7765,
+        "std": 0.1009
+      },
+      "specificity": {
+        "mean": 0.8241,
+        "std": 0.1001
+      },
+      "f1_score": {
+        "mean": 0.7812,
+        "std": 0.0461
+      },
+      "brier_score": {
+        "mean": 0.1402,
+        "std": 0.0197
+      },
+      "ece": {
+        "mean": 0.1135,
+        "std": 0.0327
+      }
+    }
+  },
+  "per_fold": {
+    "Patient only": [
+      {
+        "auroc": 0.9177,
+        "auprc": 0.8754,
+        "sensitivity": 0.9286,
+        "specificity": 0.7879,
+        "f1_score": 0.8525,
+        "brier_score": 0.1122,
+        "ece": 0.0789,
+        "threshold": 0.4025,
+        "confusion_matrix": {
+          "tn": 26,
+          "fp": 7,
+          "fn": 2,
+          "tp": 26
+        }
+      },
+      {
+        "auroc": 0.8571,
+        "auprc": 0.8295,
+        "sensitivity": 0.7143,
+        "specificity": 0.7273,
+        "f1_score": 0.7018,
+        "brier_score": 0.1651,
+        "ece": 0.091,
+        "threshold": 0.4259,
+        "confusion_matrix": {
+          "tn": 24,
+          "fp": 9,
+          "fn": 8,
+          "tp": 20
+        }
+      },
+      {
+        "auroc": 0.8485,
+        "auprc": 0.8406,
+        "sensitivity": 0.8214,
+        "specificity": 0.697,
+        "f1_score": 0.7541,
+        "brier_score": 0.1759,
+        "ece": 0.1718,
+        "threshold": 0.53,
+        "confusion_matrix": {
+          "tn": 23,
+          "fp": 10,
+          "fn": 5,
+          "tp": 23
+        }
+      },
+      {
+        "auroc": 0.862,
+        "auprc": 0.8588,
+        "sensitivity": 0.7037,
+        "specificity": 0.8182,
+        "f1_score": 0.7308,
+        "brier_score": 0.1713,
+        "ece": 0.1332,
+        "threshold": 0.5897,
+        "confusion_matrix": {
+          "tn": 27,
+          "fp": 6,
+          "fn": 8,
+          "tp": 19
+        }
+      },
+      {
+        "auroc": 0.8616,
+        "auprc": 0.8683,
+        "sensitivity": 0.6429,
+        "specificity": 0.9062,
+        "f1_score": 0.7347,
+        "brier_score": 0.1672,
+        "ece": 0.1688,
+        "threshold": 0.6174,
+        "confusion_matrix": {
+          "tn": 29,
+          "fp": 3,
+          "fn": 10,
+          "tp": 18
+        }
+      }
+    ],
+    "Patient + Blood": [
+      {
+        "auroc": 0.9372,
+        "auprc": 0.9258,
+        "sensitivity": 0.8929,
+        "specificity": 0.8788,
+        "f1_score": 0.8772,
+        "brier_score": 0.1008,
+        "ece": 0.0745,
+        "threshold": 0.5869,
+        "confusion_matrix": {
+          "tn": 29,
+          "fp": 4,
+          "fn": 3,
+          "tp": 25
+        }
+      },
+      {
+        "auroc": 0.8647,
+        "auprc": 0.8676,
+        "sensitivity": 0.7143,
+        "specificity": 0.7273,
+        "f1_score": 0.7018,
+        "brier_score": 0.1646,
+        "ece": 0.1112,
+        "threshold": 0.4231,
+        "confusion_matrix": {
+          "tn": 24,
+          "fp": 9,
+          "fn": 8,
+          "tp": 20
+        }
+      },
+      {
+        "auroc": 0.869,
+        "auprc": 0.8817,
+        "sensitivity": 0.8571,
+        "specificity": 0.697,
+        "f1_score": 0.7742,
+        "brier_score": 0.1585,
+        "ece": 0.133,
+        "threshold": 0.3315,
+        "confusion_matrix": {
+          "tn": 23,
+          "fp": 10,
+          "fn": 4,
+          "tp": 24
+        }
+      },
+      {
+        "auroc": 0.8799,
+        "auprc": 0.8839,
+        "sensitivity": 0.7037,
+        "specificity": 0.8788,
+        "f1_score": 0.76,
+        "brier_score": 0.1559,
+        "ece": 0.1378,
+        "threshold": 0.6513,
+        "confusion_matrix": {
+          "tn": 29,
+          "fp": 4,
+          "fn": 8,
+          "tp": 19
+        }
+      },
+      {
+        "auroc": 0.8783,
+        "auprc": 0.8976,
+        "sensitivity": 0.6429,
+        "specificity": 0.9375,
+        "f1_score": 0.75,
+        "brier_score": 0.1549,
+        "ece": 0.1871,
+        "threshold": 0.6294,
+        "confusion_matrix": {
+          "tn": 30,
+          "fp": 2,
+          "fn": 10,
+          "tp": 18
+        }
+      }
+    ],
+    "Patient + ECG": [
+      {
+        "auroc": 0.9167,
+        "auprc": 0.8605,
+        "sensitivity": 0.8929,
+        "specificity": 0.7879,
+        "f1_score": 0.8333,
+        "brier_score": 0.1123,
+        "ece": 0.0883,
+        "threshold": 0.4505,
+        "confusion_matrix": {
+          "tn": 26,
+          "fp": 7,
+          "fn": 3,
+          "tp": 25
+        }
+      },
+      {
+        "auroc": 0.8658,
+        "auprc": 0.8414,
+        "sensitivity": 0.75,
+        "specificity": 0.7273,
+        "f1_score": 0.7241,
+        "brier_score": 0.1572,
+        "ece": 0.0629,
+        "threshold": 0.4314,
+        "confusion_matrix": {
+          "tn": 24,
+          "fp": 9,
+          "fn": 7,
+          "tp": 21
+        }
+      },
+      {
+        "auroc": 0.8615,
+        "auprc": 0.8739,
+        "sensitivity": 0.8214,
+        "specificity": 0.6667,
+        "f1_score": 0.7419,
+        "brier_score": 0.1677,
+        "ece": 0.1374,
+        "threshold": 0.4291,
+        "confusion_matrix": {
+          "tn": 22,
+          "fp": 11,
+          "fn": 5,
+          "tp": 23
+        }
+      },
+      {
+        "auroc": 0.8799,
+        "auprc": 0.8761,
+        "sensitivity": 0.7037,
+        "specificity": 0.8485,
+        "f1_score": 0.7451,
+        "brier_score": 0.1544,
+        "ece": 0.127,
+        "threshold": 0.6238,
+        "confusion_matrix": {
+          "tn": 28,
+          "fp": 5,
+          "fn": 8,
+          "tp": 19
+        }
+      },
+      {
+        "auroc": 0.8862,
+        "auprc": 0.888,
+        "sensitivity": 0.6429,
+        "specificity": 0.9688,
+        "f1_score": 0.766,
+        "brier_score": 0.1623,
+        "ece": 0.1548,
+        "threshold": 0.6433,
+        "confusion_matrix": {
+          "tn": 31,
+          "fp": 1,
+          "fn": 10,
+          "tp": 18
+        }
+      }
+    ],
+    "Patient + Blood + ECG": [
+      {
+        "auroc": 0.9297,
+        "auprc": 0.9017,
+        "sensitivity": 0.8929,
+        "specificity": 0.8485,
+        "f1_score": 0.8621,
+        "brier_score": 0.1023,
+        "ece": 0.0821,
+        "threshold": 0.4946,
+        "confusion_matrix": {
+          "tn": 28,
+          "fp": 5,
+          "fn": 3,
+          "tp": 25
+        }
+      },
+      {
+        "auroc": 0.8701,
+        "auprc": 0.8694,
+        "sensitivity": 0.75,
+        "specificity": 0.7273,
+        "f1_score": 0.7241,
+        "brier_score": 0.1568,
+        "ece": 0.0661,
+        "threshold": 0.4289,
+        "confusion_matrix": {
+          "tn": 24,
+          "fp": 9,
+          "fn": 7,
+          "tp": 21
+        }
+      },
+      {
+        "auroc": 0.8799,
+        "auprc": 0.8919,
+        "sensitivity": 0.8929,
+        "specificity": 0.697,
+        "f1_score": 0.7937,
+        "brier_score": 0.1512,
+        "ece": 0.1412,
+        "threshold": 0.3059,
+        "confusion_matrix": {
+          "tn": 23,
+          "fp": 10,
+          "fn": 3,
+          "tp": 25
+        }
+      },
+      {
+        "auroc": 0.9012,
+        "auprc": 0.9032,
+        "sensitivity": 0.7037,
+        "specificity": 0.8788,
+        "f1_score": 0.76,
+        "brier_score": 0.1396,
+        "ece": 0.1353,
+        "threshold": 0.6025,
+        "confusion_matrix": {
+          "tn": 29,
+          "fp": 4,
+          "fn": 8,
+          "tp": 19
+        }
+      },
+      {
+        "auroc": 0.9018,
+        "auprc": 0.9099,
+        "sensitivity": 0.6429,
+        "specificity": 0.9688,
+        "f1_score": 0.766,
+        "brier_score": 0.151,
+        "ece": 0.143,
+        "threshold": 0.6573,
+        "confusion_matrix": {
+          "tn": 31,
+          "fp": 1,
+          "fn": 10,
+          "tp": 18
+        }
+      }
+    ]
+  }
+}
