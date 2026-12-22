@@ -1,35 +1,106 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Users, Activity, Heart, FileText, Waves, AlertTriangle, 
-  ArrowRight, Plus, Search, Sparkles, CheckCircle2, XCircle, ShieldAlert 
+import {
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Heart,
+  Layers,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Sparkles,
+  Users,
+  X,
+  XCircle,
 } from 'lucide-react';
-import { fetchPatients, PatientItem, createPatient } from '../api';
+import {
+  createPatient,
+  fetchPatientDetail,
+  fetchPatients,
+  PatientDetail,
+  PatientItem,
+} from '../api';
+import { useToast } from '../components/Toast';
+
+interface EnrichedPatient extends PatientItem {
+  modalities: { patient: boolean; blood: boolean; ecg: boolean };
+  latestPrediction: {
+    id: string;
+    risk_level: 'Low' | 'Moderate' | 'High';
+    probability: number;
+    confidence: number;
+  } | null;
+}
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
-  const [patients, setPatients] = useState<PatientItem[]>([]);
+  const { showToast } = useToast();
+
+  const [patients, setPatients] = useState<EnrichedPatient[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+
   const [showModal, setShowModal] = useState(false);
-  const [newPatient, setNewPatient] = useState({ name: '', age: 55, sex: 'M', medical_record_number: '' });
+  const [newPatient, setNewPatient] = useState({
+    name: '',
+    age: 55,
+    sex: 'M',
+    medical_record_number: '',
+  });
   const [creating, setCreating] = useState(false);
 
-  useEffect(() => {
-    loadPatients();
-  }, []);
-
-  const loadPatients = async () => {
+  const loadPatients = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await fetchPatients();
-      setPatients(data);
-    } catch (err) {
-      console.error('Failed to load patients', err);
+      setError(null);
+      const list = await fetchPatients();
+
+      const details = await Promise.all(
+        list.map(async (p): Promise<PatientDetail | null> => {
+          try {
+            return await fetchPatientDetail(p.id);
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      const enriched: EnrichedPatient[] = list.map((p, idx) => {
+        const detail = details[idx];
+        const visit =
+          detail?.visits?.find((v) => v.visit_id === p.active_visit_id) ||
+          detail?.visits?.[0];
+        return {
+          ...p,
+          modalities: visit?.modalities || { patient: false, blood: false, ecg: false },
+          latestPrediction: visit?.latest_prediction || null,
+        };
+      });
+
+      setPatients(enriched);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load patient records from backend.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadPatients();
+  }, [loadPatients]);
+
+  useEffect(() => {
+    if (!showModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showModal]);
 
   const handleCreatePatient = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,195 +108,376 @@ export const Dashboard: React.FC = () => {
     try {
       setCreating(true);
       const res = await createPatient({
-        name: newPatient.name,
+        name: newPatient.name.trim(),
         age: Number(newPatient.age),
         sex: newPatient.sex,
-        medical_record_number: newPatient.medical_record_number || `MRN-${Math.floor(10000 + Math.random() * 90000)}`,
+        medical_record_number:
+          newPatient.medical_record_number.trim() ||
+          `MRN-${Math.floor(10000 + Math.random() * 90000)}`,
       });
       setShowModal(false);
       setNewPatient({ name: '', age: 55, sex: 'M', medical_record_number: '' });
+      showToast(`Registered ${res.name}. Opening assessment workflow.`, 'success');
       await loadPatients();
       if (res.active_visit_id) {
         navigate(`/assessment/${res.active_visit_id}`);
       }
     } catch (err: any) {
-      alert(err.message || 'Error registering patient');
+      showToast(err.message || 'Error registering patient.', 'error');
     } finally {
       setCreating(false);
     }
   };
 
-  const filteredPatients = patients.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    (p.medical_record_number && p.medical_record_number.toLowerCase().includes(searchTerm.toLowerCase()))
+  const filteredPatients = patients.filter(
+    (p) =>
+      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.medical_record_number &&
+        p.medical_record_number.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
+  // Dynamic KPIs derived from backend data
+  const totalPatients = patients.length;
+  const activeEncounters = patients.filter((p) => Boolean(p.active_visit_id)).length;
+  const completeModalities = patients.filter(
+    (p) => p.modalities.patient && p.modalities.blood && p.modalities.ecg
+  ).length;
+  const missingModalityCases = patients.filter(
+    (p) => !p.modalities.patient || !p.modalities.blood || !p.modalities.ecg
+  ).length;
+
+  const robert = patients.find((p) => p.name === 'Robert Chen');
+  const sarah = patients.find((p) => p.name === 'Sarah Jenkins');
+
+  const riskBadgeClass = (level?: string) =>
+    level === 'High' ? 'badge-rose' : level === 'Moderate' ? 'badge-amber' : 'badge-emerald';
+
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8 space-y-8">
-      {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="badge badge-rose">Research Prototype</span>
-            <span className="text-xs text-slate-400">IEEE / B.Tech Implementation</span>
+    <div className="page-container">
+      {/* Header */}
+      <div className="page-header">
+        <div className="page-header-copy">
+          <div className="eyebrow-row">
+            <span className="badge badge-rose badge--xs">Research Prototype</span>
+            <span className="eyebrow-note">IEEE / B.Tech Implementation</span>
           </div>
-          <h1 className="text-3xl font-extrabold text-white">Clinical Decision Support Portal</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Adaptive attention-weighted multimodal fusion across Patient Vitals, Blood Reports, and ECG signals.
+          <h1 className="page-title">Clinical Decision Support Portal</h1>
+          <p className="page-subtitle">
+            Adaptive attention-weighted multimodal fusion across Patient Vitals, Blood Reports, and ECG waveforms.
           </p>
         </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="btn btn-primary self-start md:self-auto shadow-lg"
-        >
-          <Plus className="w-4 h-4" />
-          Register New Patient
-        </button>
+
+        <div className="row">
+          <button
+            type="button"
+            onClick={loadPatients}
+            className="btn btn-secondary"
+            title="Refresh records"
+          >
+            <RefreshCw size={15} />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowModal(true)}
+            className="btn btn-primary"
+          >
+            <Plus size={16} />
+            Register New Patient
+          </button>
+        </div>
       </div>
 
-      {/* Featured Demonstration Showcase Cards */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-sky-400 flex items-center gap-2">
-          <Sparkles className="w-4 h-4" />
-          Featured Evaluation Personas (Section 28 Demonstration)
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Persona 1: Complete Modalities */}
-          <div className="glass-panel p-5 relative overflow-hidden border-sky-500/20 hover:border-sky-500/40 transition-all">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="badge badge-cyan text-[11px] mb-2">Upper Bound Benchmark</span>
-                <h3 className="text-lg font-bold text-white">Robert Chen (Age 62, M)</h3>
-                <p className="text-xs text-slate-300 mt-1">
-                  Complete multimodal dataset available: Clinical vitals, high-risk blood panel, and 12-lead ischemic ECG waveform.
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-400">
-                <Heart className="w-5 h-5" />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 mt-4 pt-3 border-t border-white/5 text-xs text-slate-400">
-              <span className="flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-3.5 h-3.5" /> Vitals [1]</span>
-              <span className="flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-3.5 h-3.5" /> Blood [1]</span>
-              <span className="flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-3.5 h-3.5" /> ECG [1]</span>
-              <span className="ml-auto font-mono text-[11px] text-sky-300">Mask: [1, 1, 1]</span>
-            </div>
-
-            <button
-              onClick={() => {
-                const p = patients.find(x => x.name === "Robert Chen");
-                if (p?.active_visit_id) navigate(`/assessment/${p.active_visit_id}`);
-              }}
-              className="mt-4 w-full btn btn-secondary text-xs py-2 flex items-center justify-center gap-2"
-            >
-              Launch Assessment Workflow <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+      {/* Backend error banner */}
+      {error && (
+        <div className="alert alert-rose" role="alert">
+          <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+          <div style={{ flex: 1 }}>
+            <div className="alert-title">Backend Connection Issue</div>
+            <div>{error}</div>
           </div>
+          <button type="button" onClick={loadPatients} className="btn btn-secondary btn--sm">
+            Retry
+          </button>
+        </div>
+      )}
 
-          {/* Persona 2: Missing ECG - The Core Showcase */}
-          <div className="glass-panel p-5 relative overflow-hidden border-rose-500/30 hover:border-rose-500/50 transition-all bg-gradient-to-br from-rose-950/20 via-transparent to-transparent">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="badge badge-rose text-[11px] mb-2">Primary Research Showcase</span>
-                <h3 className="text-lg font-bold text-white">Sarah Jenkins (Age 55, F)</h3>
-                <p className="text-xs text-slate-300 mt-1">
-                  <strong className="text-rose-300">ECG deliberately omitted.</strong> System dynamically masks absent ECG embedding, renormalizes weights, and flags ECG in clinical suggestions.
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-400">
-                <ShieldAlert className="w-5 h-5" />
-              </div>
-            </div>
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-4">
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Registered Patients</div>
+            <div className="kpi-value">{loading ? '—' : totalPatients}</div>
+            <div className="kpi-meta">Synced with backend DB</div>
+          </div>
+          <div className="kpi-icon kpi-icon--sky">
+            <Users size={20} />
+          </div>
+        </div>
 
-            <div className="flex items-center gap-2 mt-4 pt-3 border-t border-white/5 text-xs text-slate-400">
-              <span className="flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-3.5 h-3.5" /> Vitals [1]</span>
-              <span className="flex items-center gap-1 text-emerald-400"><CheckCircle2 className="w-3.5 h-3.5" /> Blood [1]</span>
-              <span className="flex items-center gap-1 text-amber-400"><XCircle className="w-3.5 h-3.5" /> ECG [0] (Missing)</span>
-              <span className="ml-auto font-mono text-[11px] text-rose-300">Mask: [1, 1, 0]</span>
-            </div>
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Active Encounters</div>
+            <div className="kpi-value">{loading ? '—' : activeEncounters}</div>
+            <div className="kpi-meta">Ready for inference</div>
+          </div>
+          <div className="kpi-icon kpi-icon--emerald">
+            <Activity size={20} />
+          </div>
+        </div>
 
-            <button
-              onClick={() => {
-                const p = patients.find(x => x.name === "Sarah Jenkins");
-                if (p?.active_visit_id) navigate(`/assessment/${p.active_visit_id}`);
-              }}
-              className="mt-4 w-full btn btn-primary text-xs py-2 flex items-center justify-center gap-2"
-            >
-              Demonstrate Missing-ECG Adaptation <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Complete (3/3)</div>
+            <div className="kpi-value">{loading ? '—' : completeModalities}</div>
+            <div className="kpi-meta">Vitals + Blood + ECG</div>
+          </div>
+          <div className="kpi-icon kpi-icon--violet">
+            <Layers size={20} />
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Partial Modalities</div>
+            <div className="kpi-value">{loading ? '—' : missingModalityCases}</div>
+            <div className="kpi-meta">Adaptive masking active</div>
+          </div>
+          <div className="kpi-icon kpi-icon--amber">
+            <ShieldAlert size={20} />
           </div>
         </div>
       </div>
 
-      {/* Directory Section */}
-      <div className="glass-panel p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-bold text-white">Registered Patient Directory</h2>
-            <p className="text-xs text-slate-400">Manage patient intake, upload multimodal diagnostic assets, and view clinical histories</p>
+      {/* Featured Evaluation Personas */}
+      <section className="stack-sm">
+        <div className="section-kicker">
+          <Sparkles size={15} />
+          <span>Featured Evaluation Personas</span>
+        </div>
+
+        <div className="grid grid-cols-2">
+          {/* Robert Chen */}
+          <div className="card card--interactive card--accent-sky persona-card">
+            <div className="persona-top">
+              <div className="persona-body">
+                <div className="row-wrap">
+                  <span className="badge badge-sky badge--xs">Upper Bound Benchmark</span>
+                  {robert?.latestPrediction && (
+                    <span className={`badge ${riskBadgeClass(robert.latestPrediction.risk_level)} badge--xs`}>
+                      {robert.latestPrediction.risk_level} ({(robert.latestPrediction.probability * 100).toFixed(0)}%)
+                    </span>
+                  )}
+                </div>
+                <h2 className="persona-name">Robert Chen (Age 62, M)</h2>
+                <p className="persona-desc">
+                  Complete multimodal dataset available: clinical vitals, high-risk blood panel, and 12-lead ischemic ECG waveform.
+                </p>
+              </div>
+              <div className="kpi-icon kpi-icon--sky">
+                <Heart size={20} />
+              </div>
+            </div>
+
+            <div className="persona-footer">
+              <div className="modality-strip">
+                <div className="modality-pills">
+                  <span className={`modality-chip ${robert?.modalities.patient ? 'modality-chip--ok' : 'modality-chip--missing'}`}>
+                    {robert?.modalities.patient ? <CheckCircle2 size={13} /> : <XCircle size={13} />} Vitals
+                  </span>
+                  <span className={`modality-chip ${robert?.modalities.blood ? 'modality-chip--ok' : 'modality-chip--missing'}`}>
+                    {robert?.modalities.blood ? <CheckCircle2 size={13} /> : <XCircle size={13} />} Blood
+                  </span>
+                  <span className={`modality-chip ${robert?.modalities.ecg ? 'modality-chip--ok' : 'modality-chip--missing'}`}>
+                    {robert?.modalities.ecg ? <CheckCircle2 size={13} /> : <XCircle size={13} />} ECG
+                  </span>
+                </div>
+                <span className="mask-tag">
+                  Mask: [{robert?.modalities.patient ? 1 : 0}, {robert?.modalities.blood ? 1 : 0}, {robert?.modalities.ecg ? 1 : 0}]
+                </span>
+              </div>
+
+              <button
+                type="button"
+                disabled={!robert?.active_visit_id}
+                onClick={() => robert?.active_visit_id && navigate(`/assessment/${robert.active_visit_id}`)}
+                className="btn btn-secondary btn--full"
+              >
+                <span>Launch Assessment Workflow</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
           </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+
+          {/* Sarah Jenkins */}
+          <div className="card card--interactive card--accent-rose persona-card">
+            <div className="persona-top">
+              <div className="persona-body">
+                <div className="row-wrap">
+                  <span className="badge badge-rose badge--xs">Primary Research Showcase</span>
+                  {sarah?.latestPrediction && (
+                    <span className={`badge ${riskBadgeClass(sarah.latestPrediction.risk_level)} badge--xs`}>
+                      {sarah.latestPrediction.risk_level} ({(sarah.latestPrediction.probability * 100).toFixed(0)}%)
+                    </span>
+                  )}
+                </div>
+                <h2 className="persona-name">Sarah Jenkins (Age 55, F)</h2>
+                <p className="persona-desc">
+                  <strong style={{ color: '#fda4af' }}>ECG deliberately omitted.</strong> System dynamically masks absent ECG embedding, renormalizes attention weights, and flags ECG in recommendations.
+                </p>
+              </div>
+              <div className="kpi-icon kpi-icon--rose">
+                <ShieldAlert size={20} />
+              </div>
+            </div>
+
+            <div className="persona-footer">
+              <div className="modality-strip">
+                <div className="modality-pills">
+                  <span className={`modality-chip ${sarah?.modalities.patient ? 'modality-chip--ok' : 'modality-chip--missing'}`}>
+                    {sarah?.modalities.patient ? <CheckCircle2 size={13} /> : <XCircle size={13} />} Vitals
+                  </span>
+                  <span className={`modality-chip ${sarah?.modalities.blood ? 'modality-chip--ok' : 'modality-chip--missing'}`}>
+                    {sarah?.modalities.blood ? <CheckCircle2 size={13} /> : <XCircle size={13} />} Blood
+                  </span>
+                  <span className={`modality-chip ${sarah?.modalities.ecg ? 'modality-chip--ok' : 'modality-chip--missing'}`}>
+                    {sarah?.modalities.ecg ? <CheckCircle2 size={13} /> : <XCircle size={13} />} ECG{!sarah?.modalities.ecg ? ' (Missing)' : ''}
+                  </span>
+                </div>
+                <span className="mask-tag">
+                  Mask: [{sarah?.modalities.patient ? 1 : 0}, {sarah?.modalities.blood ? 1 : 0}, {sarah?.modalities.ecg ? 1 : 0}]
+                </span>
+              </div>
+
+              <button
+                type="button"
+                disabled={!sarah?.active_visit_id}
+                onClick={() => sarah?.active_visit_id && navigate(`/assessment/${sarah.active_visit_id}`)}
+                className="btn btn-primary btn--full"
+              >
+                <span>Demonstrate Missing-ECG Adaptation</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Registered Patient Directory */}
+      <section className="card stack-md">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Registered Patient Directory</h2>
+            <p className="section-desc">
+              Manage patient intake, inspect modality availability, and launch longitudinal or assessment views.
+            </p>
+          </div>
+          <div className="search-box">
+            <Search size={15} className="search-box-icon" />
             <input
               type="text"
-              placeholder="Search by patient name or MRN..."
+              placeholder="Search name or MRN..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="form-input pl-9 text-xs"
+              className="form-input form-input--search"
+              aria-label="Search patients by name or MRN"
             />
           </div>
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-slate-400 text-sm">Loading clinical records...</div>
+          <div className="state-panel">
+            <div className="spinner" />
+            <span>Loading clinical records...</span>
+          </div>
         ) : filteredPatients.length === 0 ? (
-          <div className="py-12 text-center text-slate-400 text-sm">No patient records found matching your query.</div>
+          <div className="state-panel">
+            <span>
+              {patients.length === 0
+                ? 'No patients registered yet. Register a patient to begin.'
+                : 'No patient records match your search query.'}
+            </span>
+          </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="table-wrap">
+            <table className="data-table">
               <thead>
-                <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
-                  <th className="pb-3 font-semibold">Patient Name</th>
-                  <th className="pb-3 font-semibold">MRN</th>
-                  <th className="pb-3 font-semibold">Age / Sex</th>
-                  <th className="pb-3 font-semibold">Encounter Status</th>
-                  <th className="pb-3 font-semibold text-right">Clinical Actions</th>
+                <tr>
+                  <th>Patient</th>
+                  <th>MRN</th>
+                  <th>Demographics</th>
+                  <th>Modalities (P / B / E)</th>
+                  <th>Latest Risk</th>
+                  <th className="col-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody>
                 {filteredPatients.map((patient) => (
-                  <tr key={patient.id} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 font-medium text-white flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-xs font-bold text-sky-400">
-                        {patient.name.charAt(0)}
+                  <tr key={patient.id}>
+                    <td>
+                      <div className="patient-cell">
+                        <div className="patient-avatar">{patient.name.charAt(0).toUpperCase()}</div>
+                        <div>
+                          <div className="cell-primary">{patient.name}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+                            {patient.active_visit_id ? 'Encounter Active' : 'No Active Visit'}
+                          </div>
+                        </div>
                       </div>
-                      {patient.name}
                     </td>
-                    <td className="py-3.5 text-xs font-mono text-slate-400">
+                    <td className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                       {patient.medical_record_number || 'N/A'}
                     </td>
-                    <td className="py-3.5 text-xs text-slate-300">
-                      {patient.age} yrs • {patient.sex === 'M' || patient.sex === '1' ? 'Male' : 'Female'}
+                    <td style={{ fontSize: '0.82rem' }}>
+                      {patient.age} yrs &bull; {patient.sex === 'M' || patient.sex === '1' ? 'Male' : 'Female'}
                     </td>
-                    <td className="py-3.5">
-                      <span className="badge badge-emerald text-[11px]">Encounter Active</span>
+                    <td>
+                      <div className="mod-dots" title="Patient Vitals / Blood Report / ECG Waveform">
+                        <span className={`mod-dot ${patient.modalities.patient ? 'mod-dot--on' : 'mod-dot--off'}`}>
+                          P
+                        </span>
+                        <span className={`mod-dot ${patient.modalities.blood ? 'mod-dot--on' : 'mod-dot--off'}`}>
+                          B
+                        </span>
+                        <span className={`mod-dot ${patient.modalities.ecg ? 'mod-dot--on' : 'mod-dot--off'}`}>
+                          E
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-3.5 text-right space-x-2">
-                      <button
-                        onClick={() => navigate(`/history/${patient.id}`)}
-                        className="btn btn-secondary text-xs py-1.5 px-3"
-                      >
-                        History
-                      </button>
-                      {patient.active_visit_id && (
+                    <td>
+                      {patient.latestPrediction ? (
                         <button
-                          onClick={() => navigate(`/assessment/${patient.active_visit_id}`)}
-                          className="btn btn-outline-cyan text-xs py-1.5 px-3"
+                          type="button"
+                          onClick={() => navigate(`/result/${patient.latestPrediction!.id}`)}
+                          className={`badge ${riskBadgeClass(patient.latestPrediction.risk_level)}`}
+                          style={{ cursor: 'pointer' }}
                         >
-                          Assessment <ArrowRight className="w-3 h-3 ml-1" />
+                          {patient.latestPrediction.risk_level} &bull; {(patient.latestPrediction.probability * 100).toFixed(0)}%
                         </button>
+                      ) : (
+                        <span className="badge badge-slate">Pending Run</span>
                       )}
+                    </td>
+                    <td className="col-right">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/history/${patient.id}`)}
+                          className="btn btn-secondary btn--sm"
+                        >
+                          History
+                        </button>
+                        {patient.active_visit_id && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/assessment/${patient.active_visit_id}`)}
+                            className="btn btn-outline-sky btn--sm"
+                          >
+                            <span>Assessment</span>
+                            <ArrowRight size={13} />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -233,23 +485,41 @@ export const Dashboard: React.FC = () => {
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Modal for New Patient */}
+      {/* Register Patient Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-panel-elevated p-6 w-full max-w-md space-y-5 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-lg font-bold text-white">Register Clinical Patient</h3>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-white">✕</button>
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowModal(false);
+          }}
+        >
+          <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="register-modal-title">
+            <div className="modal-header">
+              <h3 id="register-modal-title" className="modal-title">
+                Register Clinical Patient
+              </h3>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close modal"
+                onClick={() => setShowModal(false)}
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <form onSubmit={handleCreatePatient} className="space-y-4">
-              <div>
-                <label className="form-label">Full Name *</label>
+            <form onSubmit={handleCreatePatient} className="stack-md">
+              <div className="form-field">
+                <label className="form-label" htmlFor="patient-name">
+                  Full Name *
+                </label>
                 <input
+                  id="patient-name"
                   type="text"
                   required
+                  autoFocus
                   placeholder="e.g. Thomas Wayne"
                   value={newPatient.name}
                   onChange={(e) => setNewPatient({ ...newPatient, name: e.target.value })}
@@ -257,25 +527,33 @@ export const Dashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="form-label">Age (years) *</label>
+              <div className="grid grid-cols-2" style={{ gap: 14 }}>
+                <div className="form-field">
+                  <label className="form-label" htmlFor="patient-age">
+                    Age (years) *
+                  </label>
                   <input
+                    id="patient-age"
                     type="number"
-                    min="1"
-                    max="120"
+                    min={1}
+                    max={120}
                     required
                     value={newPatient.age}
-                    onChange={(e) => setNewPatient({ ...newPatient, age: parseInt(e.target.value) || 50 })}
+                    onChange={(e) =>
+                      setNewPatient({ ...newPatient, age: parseInt(e.target.value, 10) || 50 })
+                    }
                     className="form-input"
                   />
                 </div>
-                <div>
-                  <label className="form-label">Biological Sex *</label>
+                <div className="form-field">
+                  <label className="form-label" htmlFor="patient-sex">
+                    Biological Sex *
+                  </label>
                   <select
+                    id="patient-sex"
                     value={newPatient.sex}
                     onChange={(e) => setNewPatient({ ...newPatient, sex: e.target.value })}
-                    className="form-input"
+                    className="form-input form-select"
                   >
                     <option value="M">Male (M)</option>
                     <option value="F">Female (F)</option>
@@ -283,30 +561,31 @@ export const Dashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="form-label">Medical Record Number (MRN)</label>
+              <div className="form-field">
+                <label className="form-label" htmlFor="patient-mrn">
+                  Medical Record Number (MRN)
+                </label>
                 <input
+                  id="patient-mrn"
                   type="text"
                   placeholder="Leave blank to auto-generate"
                   value={newPatient.medical_record_number}
-                  onChange={(e) => setNewPatient({ ...newPatient, medical_record_number: e.target.value })}
-                  className="form-input text-xs font-mono"
+                  onChange={(e) =>
+                    setNewPatient({ ...newPatient, medical_record_number: e.target.value })
+                  }
+                  className="form-input mono"
                 />
               </div>
 
-              <div className="flex justify-end gap-3 pt-3 border-t border-white/10">
+              <div className="form-actions">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="btn btn-secondary text-xs"
+                  className="btn btn-secondary"
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="btn btn-primary text-xs"
-                >
+                <button type="submit" disabled={creating} className="btn btn-primary">
                   {creating ? 'Saving...' : 'Register & Start Assessment'}
                 </button>
               </div>

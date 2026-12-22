@@ -1,69 +1,135 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, Heart, Shield, Users, BarChart3, Stethoscope, LogOut } from 'lucide-react';
-import { getCurrentUser } from '../api';
+import { BarChart3, Heart, Stethoscope, Users } from 'lucide-react';
+import { checkHealth, fetchMe, getCurrentUser } from '../api';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
-  const user = getCurrentUser();
+  const [userName, setUserName] = useState<string>(getCurrentUser()?.name || 'Dr. Eleanor Vance, MD');
+  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      try {
+        await checkHealth();
+        if (!active) return;
+        setApiStatus('online');
+        try {
+          const me = await fetchMe();
+          if (active && me?.name) setUserName(me.name);
+        } catch {
+          // keep cached user label
+        }
+      } catch {
+        if (active) setApiStatus('offline');
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const navItems = [
     { path: '/', label: 'Dashboard', icon: Users },
     { path: '/model-info', label: 'Evaluation Matrix', icon: BarChart3 },
   ];
 
+  const isRouteActive = (path: string) =>
+    path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
+
   return (
-    <header className="sticky top-0 z-50 bg-[#070a12]/80 backdrop-blur-xl border-b border-white/10 px-6 py-3.5">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
-        {/* Logo */}
-        <Link to="/" className="flex items-center gap-3 group text-decoration-none">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-rose-400 flex items-center justify-center shadow-lg shadow-rose-500/25 group-hover:scale-105 transition-transform">
-            <Heart className="w-5 h-5 text-white animate-pulse" />
+    <header className="navbar">
+      <div className="navbar-inner">
+        <Link to="/" className="brand">
+          <div className="brand-icon">
+            <Heart size={20} strokeWidth={2.2} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-lg text-white font-['Outfit'] tracking-tight">Adaptive Multimodal CDSS</span>
-              <span className="badge badge-cyan text-[10px] py-0.5 px-2">v1.0 RESEARCH</span>
+          <div className="brand-text">
+            <div className="brand-title-row">
+              <span className="brand-title">Adaptive Multimodal CDSS</span>
+              <span className="badge badge-sky badge--xs">v1.0 Research</span>
             </div>
-            <p className="text-[11px] text-slate-400">Cardiovascular Risk Decision Support</p>
+            <span className="brand-subtitle">Cardiovascular Risk Decision Support</span>
           </div>
         </Link>
 
-        {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1.5">
+        <nav className="nav-links" aria-label="Primary Navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = location.pathname === item.path;
+            const active = isRouteActive(item.path);
             return (
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-all ${
-                  active
-                    ? 'bg-white/10 text-white shadow-inner'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
-                }`}
+                className={`nav-link${active ? ' nav-link--active' : ''}`}
               >
-                <Icon className={`w-4 h-4 ${active ? 'text-sky-400' : ''}`} />
-                {item.label}
+                <Icon size={16} />
+                <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        {/* User profile & Clinician tag */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10">
-            <div className="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center">
-              <Stethoscope className="w-4 h-4" />
+        <div className="nav-right">
+          <div
+            className={`status-pill${
+              apiStatus === 'online'
+                ? ' status-pill--online'
+                : apiStatus === 'offline'
+                ? ' status-pill--offline'
+                : ''
+            }`}
+            title={
+              apiStatus === 'online'
+                ? 'FastAPI backend connected'
+                : apiStatus === 'offline'
+                ? 'Backend unreachable on port 8000'
+                : 'Checking backend connection'
+            }
+          >
+            <span className="status-dot" />
+            <span className="status-pill-text">
+              {apiStatus === 'online'
+                ? 'API Online'
+                : apiStatus === 'offline'
+                ? 'API Offline'
+                : 'Connecting'}
+            </span>
+          </div>
+
+          <div className="clinician-chip">
+            <div className="clinician-avatar">
+              <Stethoscope size={16} />
             </div>
-            <div className="text-left hidden sm:block">
-              <p className="text-xs font-semibold text-slate-200">{user?.name || 'Dr. Clinician'}</p>
-              <p className="text-[10px] text-slate-400">Cardiology Specialist</p>
+            <div className="clinician-meta">
+              <span className="clinician-name">{userName}</span>
+              <span className="clinician-role">Cardiology Specialist</span>
             </div>
           </div>
         </div>
       </div>
+
+      <nav className="navbar-mobile-nav" aria-label="Mobile Navigation">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = isRouteActive(item.path);
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              className={`nav-link${active ? ' nav-link--active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center' }}
+            >
+              <Icon size={15} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 };

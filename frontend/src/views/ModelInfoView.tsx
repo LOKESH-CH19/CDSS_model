@@ -1,196 +1,370 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, Cpu, CheckCircle2, ShieldCheck, Layers, GitMerge } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  BarChart3,
+  Cpu,
+  GitMerge,
+  Layers,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { fetchModelInfo } from '../api';
 
 export const ModelInfoView: React.FC = () => {
   const [info, setInfo] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchModelInfo()
       .then(setInfo)
-      .catch(console.error)
+      .catch((err) => setError(err.message || 'Failed to load model evaluation metadata.'))
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading || !info) {
-    return <div className="py-20 text-center text-slate-400">Loading model evaluation specifications...</div>;
+  if (loading) {
+    return (
+      <div className="page-container">
+        <div className="card state-panel">
+          <div className="spinner" />
+          <span>Loading model evaluation specifications...</span>
+        </div>
+      </div>
+    );
   }
 
-  const { architecture, evaluation_matrix, cv_evaluation, ablation_results, baseline_metrics, data_mode } = info;
+  if (error || !info) {
+    return (
+      <div className="page-container">
+        <div className="alert alert-rose">
+          <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+          <div>
+            <div className="alert-title">Unable to Load Model Metadata</div>
+            <div>{error || 'No metadata returned from /model/info.'}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const {
+    version,
+    architecture,
+    evaluation_matrix,
+    cv_evaluation,
+    ablation_results,
+    baseline_metrics,
+    data_mode,
+  } = info;
+
+  const matrixChartData = (evaluation_matrix || []).map((row: any) => ({
+    name: row.combination,
+    AUROC: Number(((row.auroc ?? 0) * 100).toFixed(1)),
+    F1: Number(((row.f1_score ?? 0) * 100).toFixed(1)),
+  }));
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-      <div>
-        <span className="badge badge-cyan mb-2">Research Verification</span>
-        <h1 className="text-3xl font-extrabold text-white">Multimodal Fusion Architecture & Evaluation Matrix</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Measurable proof of graceful degradation across missing modalities (Section 12 & 23 of Build Manual).
-        </p>
-        {data_mode === 'synthetic_paired_demo' && (
-          <p className="text-xs text-amber-300/90 mt-3 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
-            Data caveat: Real patient tabular features come from the UCI Heart Disease dataset, while paired blood panels and ECG waveforms are synthetically generated for prototype demonstration (not clinical validation).
+    <div className="page-container">
+      {/* Header */}
+      <div className="page-header">
+        <div className="page-header-copy">
+          <div className="eyebrow-row">
+            <span className="badge badge-sky badge--xs">Research Verification</span>
+            <span className="eyebrow-note mono">{version || 'fusion-v1.0'}</span>
+          </div>
+          <h1 className="page-title">Fusion Architecture &amp; Evaluation Matrix</h1>
+          <p className="page-subtitle">
+            Quantitative benchmark of graceful degradation across complete and missing modality combinations.
           </p>
-        )}
+        </div>
       </div>
 
-      {/* The Central Missing-Modality Evaluation Matrix */}
-      <div className="glass-panel p-6 space-y-4 border-sky-500/30">
-        <div className="flex items-center justify-between">
+      {/* Data Caveat */}
+      {data_mode === 'synthetic_paired_demo' && (
+        <div className="alert alert-amber">
+          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <Layers className="w-5 h-5 text-sky-400" />
-              Missing-Modality Performance Matrix (Held-out Test Cohort)
-            </h2>
-            <p className="text-xs text-slate-400">
-              Evaluated across all 4 modality availability combinations with full-subset modality dropout and per-mask calibration.
-            </p>
+            <div className="alert-title">Dataset Caveat</div>
+            <div>
+              Real patient tabular features come from the UCI Heart Disease dataset, while paired blood panels and ECG waveforms are synthetically generated for prototype demonstration (not clinical validation).
+            </div>
           </div>
-          <span className="badge badge-emerald text-xs">Locked Metric Benchmark</span>
+        </div>
+      )}
+
+      {/* Summary KPI Strip */}
+      <div className="grid grid-cols-4">
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Model Version</div>
+            <div className="kpi-value" style={{ fontSize: '1.35rem' }}>
+              {version || 'fusion-v1.0'}
+            </div>
+            <div className="kpi-meta">Adaptive masked fusion</div>
+          </div>
+          <div className="kpi-icon kpi-icon--sky">
+            <Cpu size={20} />
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Baseline AUROC</div>
+            <div className="kpi-value">
+              {baseline_metrics?.auroc != null ? Number(baseline_metrics.auroc).toFixed(4) : '0.9333'}
+            </div>
+            <div className="kpi-meta">XGBoost (Vitals only)</div>
+          </div>
+          <div className="kpi-icon kpi-icon--amber">
+            <BarChart3 size={20} />
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Learned Temp T</div>
+            <div className="kpi-value">
+              {info.learned_temperature != null ? Number(info.learned_temperature).toFixed(4) : '—'}
+            </div>
+            <div className="kpi-meta">Post-hoc scaling</div>
+          </div>
+          <div className="kpi-icon kpi-icon--violet">
+            <Sparkles size={20} />
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div>
+            <div className="kpi-label">Validation ECE</div>
+            <div className="kpi-value">
+              {info.validation_ece != null ? Number(info.validation_ece).toFixed(4) : '—'}
+            </div>
+            <div className="kpi-meta">Calibration error</div>
+          </div>
+          <div className="kpi-icon kpi-icon--emerald">
+            <ShieldCheck size={20} />
+          </div>
+        </div>
+      </div>
+
+      {/* Visual Performance Comparison */}
+      {matrixChartData.length > 0 && (
+        <section className="card stack-md">
+          <div className="section-header">
+            <div>
+              <h2 className="section-title">
+                <BarChart3 size={18} style={{ color: 'var(--accent-sky)' }} />
+                Modality Subset Performance (AUROC vs F1 %)
+              </h2>
+              <p className="section-desc">
+                Side-by-side comparison across all 4 held-out modality availability combinations.
+              </p>
+            </div>
+          </div>
+          <div className="chart-box chart-box--bar">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={matrixChartData} margin={{ top: 10, right: 20, left: 0, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.08)" />
+                <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
+                <YAxis domain={[0, 100]} unit="%" stroke="#64748b" fontSize={11} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0f1729',
+                    borderColor: 'rgba(148,163,184,0.25)',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="AUROC" fill="#38bdf8" radius={[6, 6, 0, 0]} maxBarSize={42} />
+                <Bar dataKey="F1" fill="#34d399" radius={[6, 6, 0, 0]} maxBarSize={42} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
+
+      {/* Missing-Modality Evaluation Matrix */}
+      <section className="card card--accent-sky stack-md">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">
+              <Layers size={18} style={{ color: 'var(--accent-sky)' }} />
+              Missing-Modality Performance Matrix (Held-out Test Cohort)
+            </h2>
+            <p className="section-desc">
+              Evaluated with full-subset modality dropout and per-mask temperature calibration.
+            </p>
+          </div>
+          <span className="badge badge-emerald">Locked Benchmark</span>
+        </div>
+
+        <div className="table-wrap">
+          <table className="data-table">
             <thead>
-              <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
-                <th className="pb-3 font-semibold">Modality Combination</th>
-                <th className="pb-3 font-semibold text-center">Mask [P, B, E]</th>
-                <th className="pb-3 font-semibold text-right">AUROC</th>
-                <th className="pb-3 font-semibold text-right">AUPRC</th>
-                <th className="pb-3 font-semibold text-right">Sens</th>
-                <th className="pb-3 font-semibold text-right">Spec</th>
-                <th className="pb-3 font-semibold text-right">F1</th>
-                <th className="pb-3 font-semibold text-right">Brier</th>
-                <th className="pb-3 font-semibold text-right">ECE</th>
-                <th className="pb-3 font-semibold text-right">Thr / T</th>
+              <tr>
+                <th>Modality Combination</th>
+                <th className="col-center">Mask [P,B,E]</th>
+                <th className="col-right">AUROC</th>
+                <th className="col-right">AUPRC</th>
+                <th className="col-right">Sens</th>
+                <th className="col-right">Spec</th>
+                <th className="col-right">F1</th>
+                <th className="col-right">Brier</th>
+                <th className="col-right">ECE</th>
+                <th className="col-right">Thr / T</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5 font-mono text-xs">
-              {evaluation_matrix?.map((row: any, idx: number) => (
-                <tr key={idx} className="hover:bg-white/[0.02]">
-                  <td className="py-3 font-sans font-semibold text-white">
-                    {row.combination}
-                  </td>
-                  <td className="py-3 text-center text-sky-300">
+            <tbody>
+              {(evaluation_matrix || []).map((row: any, idx: number) => (
+                <tr key={idx}>
+                  <td className="cell-primary">{row.combination}</td>
+                  <td className="col-center mono" style={{ color: 'var(--accent-sky)', fontSize: '0.78rem' }}>
                     [{row.mask.join(', ')}]
                   </td>
-                  <td className="py-3 text-right text-emerald-400 font-bold">
+                  <td className="col-right mono" style={{ color: 'var(--accent-emerald)', fontWeight: 700, fontSize: '0.8rem' }}>
                     {row.auroc?.toFixed(4)}
                   </td>
-                  <td className="py-3 text-right text-slate-200">
+                  <td className="col-right mono" style={{ fontSize: '0.8rem' }}>
                     {row.auprc != null ? row.auprc.toFixed(4) : '—'}
                   </td>
-                  <td className="py-3 text-right text-slate-200">
+                  <td className="col-right mono" style={{ fontSize: '0.8rem' }}>
                     {row.sensitivity?.toFixed(4)}
                   </td>
-                  <td className="py-3 text-right text-slate-200">
+                  <td className="col-right mono" style={{ fontSize: '0.8rem' }}>
                     {row.specificity?.toFixed(4)}
                   </td>
-                  <td className="py-3 text-right text-slate-200">
+                  <td className="col-right mono" style={{ fontSize: '0.8rem' }}>
                     {row.f1_score?.toFixed(4)}
                   </td>
-                  <td className="py-3 text-right text-slate-200">
+                  <td className="col-right mono" style={{ fontSize: '0.8rem' }}>
                     {row.brier_score != null ? row.brier_score.toFixed(4) : '—'}
                   </td>
-                  <td className="py-3 text-right text-purple-300">
+                  <td className="col-right mono" style={{ color: 'var(--accent-violet)', fontSize: '0.8rem' }}>
                     {row.ece?.toFixed(4)}
                   </td>
-                  <td className="py-3 text-right text-slate-400">
-                    {row.threshold != null ? row.threshold.toFixed(3) : '0.500'} / {row.temperature != null ? row.temperature.toFixed(3) : '—'}
+                  <td className="col-right mono" style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>
+                    {row.threshold != null ? row.threshold.toFixed(3) : '0.500'} /{' '}
+                    {row.temperature != null ? row.temperature.toFixed(3) : '—'}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      {/* 5-Fold Stratified Cross-Validation Summary */}
+      {/* 5-Fold CV */}
       {cv_evaluation?.summary && (
-        <div className="glass-panel p-6 space-y-4 border-emerald-500/20">
-          <div className="flex items-center justify-between">
+        <section className="card card--accent-emerald stack-md">
+          <div className="section-header">
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-emerald-400" />
-                {cv_evaluation.n_splits}-Fold Stratified Cross-Validation (Mean ± Std)
+              <h2 className="section-title">
+                <BarChart3 size={18} style={{ color: 'var(--accent-emerald)' }} />
+                {cv_evaluation.n_splits}-Fold Stratified Cross-Validation (Mean &plusmn; Std)
               </h2>
-              <p className="text-xs text-slate-400">
-                Multi-fold stability check confirming monotonic multimodal gains beyond a single N=46 split.
+              <p className="section-desc">
+                Multi-fold stability check confirming multimodal gains beyond a single split.
               </p>
             </div>
-            <span className="badge badge-cyan text-xs">Robustness Check</span>
+            <span className="badge badge-sky">Robustness Check</span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="table-wrap">
+            <table className="data-table">
               <thead>
-                <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
-                  <th className="pb-3 font-semibold">Modality Combination</th>
-                  <th className="pb-3 font-semibold text-right">AUROC</th>
-                  <th className="pb-3 font-semibold text-right">AUPRC</th>
-                  <th className="pb-3 font-semibold text-right">Sensitivity</th>
-                  <th className="pb-3 font-semibold text-right">Specificity</th>
-                  <th className="pb-3 font-semibold text-right">F1 Score</th>
-                  <th className="pb-3 font-semibold text-right">Brier</th>
-                  <th className="pb-3 font-semibold text-right">ECE</th>
+                <tr>
+                  <th>Modality Combination</th>
+                  <th className="col-right">AUROC</th>
+                  <th className="col-right">AUPRC</th>
+                  <th className="col-right">Sensitivity</th>
+                  <th className="col-right">Specificity</th>
+                  <th className="col-right">F1</th>
+                  <th className="col-right">Brier</th>
+                  <th className="col-right">ECE</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5 font-mono text-xs">
+              <tbody>
                 {Object.entries(cv_evaluation.summary).map(([name, m]: [string, any]) => (
-                  <tr key={name} className="hover:bg-white/[0.02]">
-                    <td className="py-3 font-sans font-semibold text-white">{name}</td>
-                    <td className="py-3 text-right text-emerald-400 font-bold">{m.auroc.mean.toFixed(4)} ± {m.auroc.std.toFixed(4)}</td>
-                    <td className="py-3 text-right text-slate-200">{m.auprc.mean.toFixed(4)} ± {m.auprc.std.toFixed(4)}</td>
-                    <td className="py-3 text-right text-slate-200">{m.sensitivity.mean.toFixed(4)} ± {m.sensitivity.std.toFixed(4)}</td>
-                    <td className="py-3 text-right text-slate-200">{m.specificity.mean.toFixed(4)} ± {m.specificity.std.toFixed(4)}</td>
-                    <td className="py-3 text-right text-slate-200">{m.f1_score.mean.toFixed(4)} ± {m.f1_score.std.toFixed(4)}</td>
-                    <td className="py-3 text-right text-slate-200">{m.brier_score.mean.toFixed(4)} ± {m.brier_score.std.toFixed(4)}</td>
-                    <td className="py-3 text-right text-purple-300">{m.ece.mean.toFixed(4)} ± {m.ece.std.toFixed(4)}</td>
+                  <tr key={name}>
+                    <td className="cell-primary">{name}</td>
+                    <td className="col-right mono" style={{ color: 'var(--accent-emerald)', fontWeight: 700, fontSize: '0.76rem' }}>
+                      {m.auroc.mean.toFixed(4)} &plusmn; {m.auroc.std.toFixed(4)}
+                    </td>
+                    <td className="col-right mono" style={{ fontSize: '0.76rem' }}>
+                      {m.auprc.mean.toFixed(4)} &plusmn; {m.auprc.std.toFixed(4)}
+                    </td>
+                    <td className="col-right mono" style={{ fontSize: '0.76rem' }}>
+                      {m.sensitivity.mean.toFixed(4)} &plusmn; {m.sensitivity.std.toFixed(4)}
+                    </td>
+                    <td className="col-right mono" style={{ fontSize: '0.76rem' }}>
+                      {m.specificity.mean.toFixed(4)} &plusmn; {m.specificity.std.toFixed(4)}
+                    </td>
+                    <td className="col-right mono" style={{ fontSize: '0.76rem' }}>
+                      {m.f1_score.mean.toFixed(4)} &plusmn; {m.f1_score.std.toFixed(4)}
+                    </td>
+                    <td className="col-right mono" style={{ fontSize: '0.76rem' }}>
+                      {m.brier_score.mean.toFixed(4)} &plusmn; {m.brier_score.std.toFixed(4)}
+                    </td>
+                    <td className="col-right mono" style={{ color: 'var(--accent-violet)', fontSize: '0.76rem' }}>
+                      {m.ece.mean.toFixed(4)} &plusmn; {m.ece.std.toFixed(4)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Fair End-to-End Ablation Comparison */}
+      {/* Ablation Table */}
       {ablation_results?.length > 0 && (
-        <div className="glass-panel p-6 space-y-4 border-purple-500/20">
-          <div className="flex items-center justify-between">
+        <section className="card card--accent-violet stack-md">
+          <div className="section-header">
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <GitMerge className="w-5 h-5 text-purple-400" />
+              <h2 className="section-title">
+                <GitMerge size={18} style={{ color: 'var(--accent-violet)' }} />
                 Fair End-to-End Ablation Comparison (AUROC / F1)
               </h2>
-              <p className="text-xs text-slate-400">
-                All 3 fusion variants trained end-to-end with the same seed, dropout schedule, aux losses, and per-mask calibration.
+              <p className="section-desc">
+                All three fusion variants trained end-to-end with identical seed, dropout schedule, and calibration.
               </p>
             </div>
-            <span className="badge badge-slate text-xs">Exp 6 & 8</span>
+            <span className="badge badge-slate">Ablation</span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="table-wrap">
+            <table className="data-table">
               <thead>
-                <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
-                  <th className="pb-3 font-semibold">Modality Combination</th>
-                  <th className="pb-3 font-semibold text-right">Proposed Attention</th>
-                  <th className="pb-3 font-semibold text-right">Uniform Avg</th>
-                  <th className="pb-3 font-semibold text-right">Zero-Fill Concat</th>
+                <tr>
+                  <th>Modality Combination</th>
+                  <th className="col-right">Proposed Attention</th>
+                  <th className="col-right">Uniform Average</th>
+                  <th className="col-right">Zero-Fill Concat</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5 font-mono text-xs">
+              <tbody>
                 {ablation_results.map((r: any, idx: number) => (
-                  <tr key={idx} className="hover:bg-white/[0.02]">
-                    <td className="py-3 font-sans font-semibold text-white">{r.modality_combination}</td>
-                    <td className="py-3 text-right text-emerald-400 font-bold">
+                  <tr key={idx}>
+                    <td className="cell-primary">{r.modality_combination}</td>
+                    <td className="col-right mono" style={{ color: 'var(--accent-emerald)', fontWeight: 700, fontSize: '0.8rem' }}>
                       {r.proposed_adaptive_attention.auroc.toFixed(4)} / {r.proposed_adaptive_attention.f1.toFixed(4)}
                     </td>
-                    <td className="py-3 text-right text-slate-200">
+                    <td className="col-right mono" style={{ fontSize: '0.8rem' }}>
                       {r.ablation_uniform_average.auroc.toFixed(4)} / {r.ablation_uniform_average.f1.toFixed(4)}
                     </td>
-                    <td className="py-3 text-right text-slate-200">
+                    <td className="col-right mono" style={{ fontSize: '0.8rem' }}>
                       {r.ablation_zero_fill_concat.auroc.toFixed(4)} / {r.ablation_zero_fill_concat.f1.toFixed(4)}
                     </td>
                   </tr>
@@ -198,68 +372,79 @@ export const ModelInfoView: React.FC = () => {
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Baseline Comparator Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* XGBoost Baseline */}
-        <div className="glass-panel p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-white text-base">XGBoost Tabular Baseline (Comparator)</h3>
-            <span className="badge badge-slate text-xs">Modality 1 Only</span>
+      {/* Baseline Comparison Cards */}
+      <div className="grid grid-cols-2">
+        <div className="card stack-md">
+          <div className="row-between">
+            <h3 className="section-title" style={{ fontSize: '1rem' }}>XGBoost Tabular Baseline</h3>
+            <span className="badge badge-slate badge--xs">Modality 1 Only</span>
           </div>
-          <p className="text-xs text-slate-300">
+          <p className="section-desc">
             Fitted exclusively on structured patient vitals and demographics to establish the reference floor.
           </p>
-          <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
-            <div className="p-3 rounded-xl bg-white/5 border border-white/5">
-              <span className="text-slate-400">Baseline AUROC</span>
-              <p className="text-lg font-bold text-sky-400 mt-1">{baseline_metrics?.auroc || 0.9333}</p>
+          <div className="grid grid-cols-2" style={{ gap: 12 }}>
+            <div className="subcard">
+              <div className="kpi-label">AUROC</div>
+              <div className="kpi-value" style={{ fontSize: '1.35rem', color: 'var(--accent-sky)' }}>
+                {baseline_metrics?.auroc ?? 0.9333}
+              </div>
             </div>
-            <div className="p-3 rounded-xl bg-white/5 border border-white/5">
-              <span className="text-slate-400">Baseline F1 Score</span>
-              <p className="text-lg font-bold text-white mt-1">{baseline_metrics?.f1_score || 0.7907}</p>
+            <div className="subcard">
+              <div className="kpi-label">F1 Score</div>
+              <div className="kpi-value" style={{ fontSize: '1.35rem' }}>
+                {baseline_metrics?.f1_score ?? 0.7907}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Multimodal Adaptive Model */}
-        <div className="glass-panel p-6 space-y-4 border-rose-500/20">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-white text-base">Adaptive Multimodal CDSS Model</h3>
-            <span className="badge badge-rose text-xs">Multimodal Fusion</span>
+        <div className="card card--accent-rose stack-md">
+          <div className="row-between">
+            <h3 className="section-title" style={{ fontSize: '1rem' }}>Adaptive Multimodal CDSS</h3>
+            <span className="badge badge-rose badge--xs">Multimodal Fusion</span>
           </div>
-          <p className="text-xs text-slate-300">
-            Jointly trained with modality dropout across tabular, blood, and ECG modalities with temperature calibration.
+          <p className="section-desc">
+            Jointly trained with modality dropout across tabular, blood, and ECG encoders with calibration.
           </p>
-          <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
-            <div className="p-3 rounded-xl bg-white/5 border border-white/5">
-              <span className="text-slate-400">Learned Temp T</span>
-              <p className="text-lg font-bold text-purple-300 mt-1">{info.learned_temperature}</p>
+          <div className="grid grid-cols-2" style={{ gap: 12 }}>
+            <div className="subcard">
+              <div className="kpi-label">Learned Temp T</div>
+              <div className="kpi-value" style={{ fontSize: '1.35rem', color: 'var(--accent-violet)' }}>
+                {info.learned_temperature != null ? Number(info.learned_temperature).toFixed(4) : '—'}
+              </div>
             </div>
-            <div className="p-3 rounded-xl bg-white/5 border border-white/5">
-              <span className="text-slate-400">Validation ECE</span>
-              <p className="text-lg font-bold text-emerald-400 mt-1">{info.validation_ece}</p>
+            <div className="subcard">
+              <div className="kpi-label">Validation ECE</div>
+              <div className="kpi-value" style={{ fontSize: '1.35rem', color: 'var(--accent-emerald)' }}>
+                {info.validation_ece != null ? Number(info.validation_ece).toFixed(4) : '—'}
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Architectural Specifications Table */}
-      <div className="glass-panel p-6 space-y-4">
-        <h3 className="font-bold text-white text-base flex items-center gap-2">
-          <Cpu className="w-4 h-4 text-sky-400" /> Deep Neural Architecture Specifications
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+      {/* Neural Architecture Grid */}
+      <section className="card stack-md">
+        <h2 className="section-title">
+          <Cpu size={18} style={{ color: 'var(--accent-sky)' }} />
+          Deep Neural Architecture Specifications
+        </h2>
+        <div className="grid grid-cols-3">
           {Object.entries(architecture || {}).map(([key, val]: [string, any]) => (
-            <div key={key} className="p-4 rounded-xl bg-white/[0.02] border border-white/5">
-              <p className="text-[11px] font-bold text-sky-400 uppercase tracking-wider">{key.replace('_', ' ')}</p>
-              <p className="text-slate-200 mt-1 font-mono text-[11px]">{val}</p>
+            <div key={key} className="subcard stack-sm" style={{ gap: 6 }}>
+              <span className="section-kicker" style={{ fontSize: '0.7rem' }}>
+                {key.replace(/_/g, ' ')}
+              </span>
+              <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                {val}
+              </span>
             </div>
           ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

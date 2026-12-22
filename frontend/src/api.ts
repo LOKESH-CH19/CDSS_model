@@ -2,7 +2,7 @@
  * API Client for Adaptive Multimodal CDSS FastAPI Backend.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 function getAuthHeader(): Record<string, string> {
   const token = localStorage.getItem('cdss_token');
@@ -14,28 +14,42 @@ function getAuthHeader(): Record<string, string> {
 
 export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
-  const headers = {
+  const headers: Record<string, string> = {
     ...getAuthHeader(),
-    ...options.headers,
+    ...(options.headers as Record<string, string> | undefined),
   };
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error(`Cannot reach backend API at ${API_BASE_URL}. Make sure FastAPI is running on port 8000.`);
+  }
 
   if (!response.ok) {
-    let errorDetail = 'API request failed';
+    let errorDetail = `Request failed (${response.status})`;
     try {
       const errJson = await response.json();
-      errorDetail = errJson.detail || errorDetail;
+      if (typeof errJson.detail === 'string') {
+        errorDetail = errJson.detail;
+      } else if (Array.isArray(errJson.detail) && errJson.detail[0]?.msg) {
+        errorDetail = errJson.detail[0].msg;
+      }
     } catch {
-      // raw error
+      // non-JSON error body
     }
     throw new Error(errorDetail);
   }
 
   return response.json();
+}
+
+// Health check
+export async function checkHealth(): Promise<{ status: string; service: string; environment: string }> {
+  return apiRequest('/health');
 }
 
 // Auth API
@@ -50,10 +64,18 @@ export async function login(email: string, password: string) {
   return res;
 }
 
+export async function fetchMe(): Promise<{ id: string; email: string; name: string; role: string }> {
+  return apiRequest('/auth/me');
+}
+
 export function getCurrentUser() {
   const raw = localStorage.getItem('cdss_user');
   if (raw) {
-    try { return JSON.parse(raw); } catch { return null; }
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
   }
   return { name: 'Dr. Eleanor Vance, MD', email: 'doctor@hospital.org' };
 }
@@ -74,11 +96,44 @@ export interface PatientItem {
   active_visit_id?: string;
 }
 
+export interface PatientDetailVisit {
+  visit_id: string;
+  visit_date: string;
+  notes?: string;
+  modalities: {
+    patient: boolean;
+    blood: boolean;
+    ecg: boolean;
+  };
+  latest_prediction: {
+    id: string;
+    risk_level: 'Low' | 'Moderate' | 'High';
+    probability: number;
+    confidence: number;
+    created_at: string;
+  } | null;
+}
+
+export interface PatientDetail {
+  id: string;
+  name: string;
+  age: number;
+  sex: string;
+  medical_record_number?: string;
+  created_at: string;
+  visits: PatientDetailVisit[];
+}
+
 export async function fetchPatients(): Promise<PatientItem[]> {
   return apiRequest<PatientItem[]>('/patients');
 }
 
-export async function createPatient(data: { name: string; age: number; sex: string; medical_record_number?: string }) {
+export async function createPatient(data: {
+  name: string;
+  age: number;
+  sex: string;
+  medical_record_number?: string;
+}) {
   return apiRequest<PatientItem>('/patients', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -86,16 +141,86 @@ export async function createPatient(data: { name: string; age: number; sex: stri
   });
 }
 
-export async function fetchPatientDetail(patientId: string) {
-  return apiRequest<any>(`/patients/${patientId}`);
+export async function fetchPatientDetail(patientId: string): Promise<PatientDetail> {
+  return apiRequest<PatientDetail>(`/patients/${patientId}`);
 }
 
-export async function fetchPatientHistory(patientId: string) {
-  return apiRequest<any[]>(`/patients/${patientId}/history`);
+export interface HistoryItem {
+  prediction_id: string;
+  visit_id: string;
+  visit_date: string;
+  risk_level: 'Low' | 'Moderate' | 'High';
+  probability: number;
+  confidence: number;
+  modalities_used: string[];
+  modalities_missing: string[];
+  recommendations_count: number;
+}
+
+export async function fetchPatientHistory(patientId: string): Promise<HistoryItem[]> {
+  return apiRequest<HistoryItem[]>(`/patients/${patientId}/history`);
 }
 
 // Assessment & Vitals API
-export async function recordVitals(data: any) {
+export interface AssessmentDetail {
+  visit_id: string;
+  visit_date: string;
+  patient: {
+    id: string;
+    name: string;
+    age: number;
+    sex: string;
+    medical_record_number?: string;
+  };
+  vitals: {
+    systolic_bp: number;
+    diastolic_bp: number;
+    chol: number;
+    thalach: number;
+    oldpeak: number;
+    cp: number;
+    fbs: number;
+    restecg: number;
+    exang: number;
+    slope: number;
+    ca: number;
+    thal: number;
+    smoking?: boolean;
+    diabetes?: boolean;
+    family_history?: boolean;
+  } | null;
+  blood_report: {
+    total_cholesterol: number | null;
+    ldl: number | null;
+    hdl: number | null;
+    triglycerides: number | null;
+    glucose: number | null;
+    hba1c: number | null;
+    crp: number | null;
+    extraction_method: string;
+    is_confirmed: boolean;
+  } | null;
+  ecg_record: {
+    sampling_rate: number;
+    estimated_heart_rate: number;
+    signal_quality: string;
+    preview_samples: number[];
+  } | null;
+  prediction: {
+    id: string;
+    risk_level: 'Low' | 'Moderate' | 'High';
+    probability: number;
+    confidence: number;
+    created_at: string;
+  } | null;
+  modalities_status: {
+    patient: boolean;
+    blood: boolean;
+    ecg: boolean;
+  };
+}
+
+export async function recordVitals(data: Record<string, unknown>) {
   return apiRequest<{ visit_id: string; patient_id: string; modalities_available: string[] }>('/assessments', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -103,8 +228,8 @@ export async function recordVitals(data: any) {
   });
 }
 
-export async function fetchAssessmentDetail(visitId: string) {
-  return apiRequest<any>(`/assessment/${visitId}`);
+export async function fetchAssessmentDetail(visitId: string): Promise<AssessmentDetail> {
+  return apiRequest<AssessmentDetail>(`/assessment/${visitId}`);
 }
 
 // Blood Report API
@@ -113,17 +238,10 @@ export async function uploadBloodReport(visitId: string, file: File) {
   formData.append('visit_id', visitId);
   formData.append('file', file);
 
-  const url = `${API_BASE_URL}/blood-report/upload`;
-  const res = await fetch(url, {
+  return apiRequest('/blood-report/upload', {
     method: 'POST',
-    headers: getAuthHeader(),
     body: formData,
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || 'Blood report upload failed');
-  }
-  return res.json();
 }
 
 export async function confirmBloodValues(visitId: string, values: Record<string, number | null>) {
@@ -140,37 +258,38 @@ export async function uploadECG(visitId: string, file: File) {
   formData.append('visit_id', visitId);
   formData.append('file', file);
 
-  const url = `${API_BASE_URL}/ecg/upload`;
-  const res = await fetch(url, {
+  return apiRequest('/ecg/upload', {
     method: 'POST',
-    headers: getAuthHeader(),
     body: formData,
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || 'ECG upload failed');
-  }
-  return res.json();
 }
 
 export async function simulateECG(visitId: string) {
   const formData = new FormData();
   formData.append('visit_id', visitId);
 
-  const url = `${API_BASE_URL}/ecg/simulate`;
-  const res = await fetch(url, {
+  return apiRequest('/ecg/simulate', {
     method: 'POST',
-    headers: getAuthHeader(),
     body: formData,
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.detail || 'ECG simulation failed');
-  }
-  return res.json();
 }
 
 // Risk Prediction API
+export interface TopFactor {
+  feature: string;
+  contribution: number;
+  direction: string;
+  shap_value?: number | null;
+}
+
+export interface ECGSaliencyInfo {
+  has_ecg: boolean;
+  attribution_summary?: string | null;
+  peak_window_sec?: string | null;
+  peak_sample_index?: number | null;
+  sampled_saliency?: number[];
+}
+
 export interface PredictResult {
   prediction_id: string;
   visit_id: string;
@@ -183,23 +302,51 @@ export interface PredictResult {
   modalities_used: string[];
   modalities_missing: string[];
   modality_weights: Record<string, number>;
-  top_factors: Array<{ feature: string; contribution: number; direction: string }>;
+  top_factors: TopFactor[];
+  ecg_saliency?: ECGSaliencyInfo | null;
   recommendations: string[];
   model_version: string;
   created_at: string;
   disclaimer: string;
 }
 
+function normalizePrediction(raw: any): PredictResult {
+  const patient = raw.patient || {};
+  return {
+    prediction_id: raw.prediction_id,
+    visit_id: raw.visit_id,
+    patient_name: raw.patient_name ?? patient.name ?? 'Unknown Patient',
+    patient_age: raw.patient_age ?? patient.age ?? 0,
+    patient_sex: raw.patient_sex ?? patient.sex ?? '',
+    risk_level: raw.risk_level,
+    probability: Number(raw.probability ?? 0),
+    confidence: Number(raw.confidence ?? 0),
+    modalities_used: Array.isArray(raw.modalities_used) ? raw.modalities_used : [],
+    modalities_missing: Array.isArray(raw.modalities_missing) ? raw.modalities_missing : [],
+    modality_weights: raw.modality_weights || { patient: 0, blood: 0, ecg: 0 },
+    top_factors: Array.isArray(raw.top_factors) ? raw.top_factors : [],
+    ecg_saliency: raw.ecg_saliency || null,
+    recommendations: Array.isArray(raw.recommendations) ? raw.recommendations : [],
+    model_version: raw.model_version || 'fusion-v1.0',
+    created_at: raw.created_at,
+    disclaimer:
+      raw.disclaimer ||
+      'This is an educational decision-support research prototype, NOT a medical diagnosis. All predictions require evaluation by a qualified medical professional.',
+  };
+}
+
 export async function predictRisk(visitId: string): Promise<PredictResult> {
-  return apiRequest<PredictResult>('/risk/predict', {
+  const raw = await apiRequest<any>('/risk/predict', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ visit_id: visitId }),
   });
+  return normalizePrediction(raw);
 }
 
 export async function fetchPredictionDetail(predictionId: string): Promise<PredictResult> {
-  return apiRequest<PredictResult>(`/risk/prediction/${predictionId}`);
+  const raw = await apiRequest<any>(`/risk/prediction/${predictionId}`);
+  return normalizePrediction(raw);
 }
 
 // Model Information API
