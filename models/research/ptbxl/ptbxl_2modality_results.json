@@ -1,0 +1,640 @@
+{
+  "data_mode": "ptbxl_real_2modality",
+  "device": "cuda",
+  "n_total": 1485,
+  "n_train": 1184,
+  "n_val": 153,
+  "n_test": 148,
+  "prevalence": 0.4734,
+  "positive_superclasses": [
+    "MI",
+    "STTC"
+  ],
+  "seeds": [
+    42,
+    101,
+    202
+  ],
+  "epochs": 35,
+  "summary": {
+    "adaptive": {
+      "Metadata only": {
+        "auroc": {
+          "mean": 0.7607,
+          "std": 0.002
+        },
+        "auprc": {
+          "mean": 0.743,
+          "std": 0.0126
+        },
+        "sensitivity": {
+          "mean": 0.7559,
+          "std": 0.0289
+        },
+        "specificity": {
+          "mean": 0.5801,
+          "std": 0.0162
+        },
+        "f1": {
+          "mean": 0.6834,
+          "std": 0.0123
+        },
+        "brier": {
+          "mean": 0.2032,
+          "std": 0.0031
+        },
+        "ece": {
+          "mean": 0.1002,
+          "std": 0.0138
+        },
+        "mean_weight_meta": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "12-Lead ECG only": {
+        "auroc": {
+          "mean": 0.9752,
+          "std": 0.0067
+        },
+        "auprc": {
+          "mean": 0.9743,
+          "std": 0.003
+        },
+        "sensitivity": {
+          "mean": 0.8873,
+          "std": 0.0527
+        },
+        "specificity": {
+          "mean": 0.9567,
+          "std": 0.0267
+        },
+        "f1": {
+          "mean": 0.9168,
+          "std": 0.0174
+        },
+        "brier": {
+          "mean": 0.0644,
+          "std": 0.0086
+        },
+        "ece": {
+          "mean": 0.0631,
+          "std": 0.0089
+        },
+        "mean_weight_meta": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 1.0,
+          "std": 0.0
+        }
+      },
+      "Metadata + 12-Lead ECG": {
+        "auroc": {
+          "mean": 0.9753,
+          "std": 0.0068
+        },
+        "auprc": {
+          "mean": 0.9755,
+          "std": 0.0039
+        },
+        "sensitivity": {
+          "mean": 0.8591,
+          "std": 0.0304
+        },
+        "specificity": {
+          "mean": 0.961,
+          "std": 0.0212
+        },
+        "f1": {
+          "mean": 0.9035,
+          "std": 0.0082
+        },
+        "brier": {
+          "mean": 0.0693,
+          "std": 0.0053
+        },
+        "ece": {
+          "mean": 0.0735,
+          "std": 0.01
+        },
+        "mean_weight_meta": {
+          "mean": 0.2242,
+          "std": 0.0139
+        },
+        "mean_weight_ecg": {
+          "mean": 0.7758,
+          "std": 0.0139
+        }
+      }
+    },
+    "quality_gated": {
+      "Metadata only": {
+        "auroc": {
+          "mean": 0.7657,
+          "std": 0.0033
+        },
+        "auprc": {
+          "mean": 0.7396,
+          "std": 0.0065
+        },
+        "sensitivity": {
+          "mean": 0.7418,
+          "std": 0.0239
+        },
+        "specificity": {
+          "mean": 0.606,
+          "std": 0.0401
+        },
+        "f1": {
+          "mean": 0.684,
+          "std": 0.0093
+        },
+        "brier": {
+          "mean": 0.2016,
+          "std": 0.0011
+        },
+        "ece": {
+          "mean": 0.0779,
+          "std": 0.0068
+        },
+        "mean_weight_meta": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "12-Lead ECG only": {
+        "auroc": {
+          "mean": 0.9702,
+          "std": 0.0082
+        },
+        "auprc": {
+          "mean": 0.9709,
+          "std": 0.0054
+        },
+        "sensitivity": {
+          "mean": 0.8686,
+          "std": 0.0239
+        },
+        "specificity": {
+          "mean": 0.9481,
+          "std": 0.0212
+        },
+        "f1": {
+          "mean": 0.9024,
+          "std": 0.0044
+        },
+        "brier": {
+          "mean": 0.0707,
+          "std": 0.0073
+        },
+        "ece": {
+          "mean": 0.0676,
+          "std": 0.0035
+        },
+        "mean_weight_meta": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 1.0,
+          "std": 0.0
+        }
+      },
+      "Metadata + 12-Lead ECG": {
+        "auroc": {
+          "mean": 0.9664,
+          "std": 0.0107
+        },
+        "auprc": {
+          "mean": 0.9698,
+          "std": 0.0064
+        },
+        "sensitivity": {
+          "mean": 0.8639,
+          "std": 0.0404
+        },
+        "specificity": {
+          "mean": 0.9264,
+          "std": 0.0245
+        },
+        "f1": {
+          "mean": 0.8885,
+          "std": 0.0145
+        },
+        "brier": {
+          "mean": 0.077,
+          "std": 0.0066
+        },
+        "ece": {
+          "mean": 0.0689,
+          "std": 0.0137
+        },
+        "mean_weight_meta": {
+          "mean": 0.2638,
+          "std": 0.036
+        },
+        "mean_weight_ecg": {
+          "mean": 0.7362,
+          "std": 0.036
+        }
+      }
+    },
+    "uniform": {
+      "Metadata only": {
+        "auroc": {
+          "mean": 0.762,
+          "std": 0.0022
+        },
+        "auprc": {
+          "mean": 0.7358,
+          "std": 0.0212
+        },
+        "sensitivity": {
+          "mean": 0.7699,
+          "std": 0.0175
+        },
+        "specificity": {
+          "mean": 0.5714,
+          "std": 0.0184
+        },
+        "f1": {
+          "mean": 0.689,
+          "std": 0.0049
+        },
+        "brier": {
+          "mean": 0.2014,
+          "std": 0.0028
+        },
+        "ece": {
+          "mean": 0.0738,
+          "std": 0.0153
+        },
+        "mean_weight_meta": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "12-Lead ECG only": {
+        "auroc": {
+          "mean": 0.9753,
+          "std": 0.0065
+        },
+        "auprc": {
+          "mean": 0.9753,
+          "std": 0.0053
+        },
+        "sensitivity": {
+          "mean": 0.9061,
+          "std": 0.0479
+        },
+        "specificity": {
+          "mean": 0.9351,
+          "std": 0.0281
+        },
+        "f1": {
+          "mean": 0.9164,
+          "std": 0.012
+        },
+        "brier": {
+          "mean": 0.0655,
+          "std": 0.0113
+        },
+        "ece": {
+          "mean": 0.0663,
+          "std": 0.0155
+        },
+        "mean_weight_meta": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 1.0,
+          "std": 0.0
+        }
+      },
+      "Metadata + 12-Lead ECG": {
+        "auroc": {
+          "mean": 0.9679,
+          "std": 0.0127
+        },
+        "auprc": {
+          "mean": 0.9698,
+          "std": 0.0088
+        },
+        "sensitivity": {
+          "mean": 0.8686,
+          "std": 0.0465
+        },
+        "specificity": {
+          "mean": 0.9524,
+          "std": 0.0267
+        },
+        "f1": {
+          "mean": 0.9042,
+          "std": 0.0135
+        },
+        "brier": {
+          "mean": 0.0694,
+          "std": 0.0113
+        },
+        "ece": {
+          "mean": 0.0736,
+          "std": 0.0092
+        },
+        "mean_weight_meta": {
+          "mean": 0.5,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 0.5,
+          "std": 0.0
+        }
+      }
+    },
+    "concat": {
+      "Metadata only": {
+        "auroc": {
+          "mean": 0.7611,
+          "std": 0.0081
+        },
+        "auprc": {
+          "mean": 0.7363,
+          "std": 0.015
+        },
+        "sensitivity": {
+          "mean": 0.7746,
+          "std": 0.023
+        },
+        "specificity": {
+          "mean": 0.5714,
+          "std": 0.0106
+        },
+        "f1": {
+          "mean": 0.6917,
+          "std": 0.0099
+        },
+        "brier": {
+          "mean": 0.2041,
+          "std": 0.0013
+        },
+        "ece": {
+          "mean": 0.0751,
+          "std": 0.0132
+        },
+        "mean_weight_meta": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "12-Lead ECG only": {
+        "auroc": {
+          "mean": 0.9739,
+          "std": 0.0094
+        },
+        "auprc": {
+          "mean": 0.9721,
+          "std": 0.008
+        },
+        "sensitivity": {
+          "mean": 0.9014,
+          "std": 0.0
+        },
+        "specificity": {
+          "mean": 0.9351,
+          "std": 0.0106
+        },
+        "f1": {
+          "mean": 0.9143,
+          "std": 0.0053
+        },
+        "brier": {
+          "mean": 0.0646,
+          "std": 0.007
+        },
+        "ece": {
+          "mean": 0.0769,
+          "std": 0.0264
+        },
+        "mean_weight_meta": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 1.0,
+          "std": 0.0
+        }
+      },
+      "Metadata + 12-Lead ECG": {
+        "auroc": {
+          "mean": 0.9676,
+          "std": 0.0105
+        },
+        "auprc": {
+          "mean": 0.968,
+          "std": 0.0093
+        },
+        "sensitivity": {
+          "mean": 0.8733,
+          "std": 0.0304
+        },
+        "specificity": {
+          "mean": 0.9307,
+          "std": 0.0267
+        },
+        "f1": {
+          "mean": 0.8963,
+          "std": 0.0051
+        },
+        "brier": {
+          "mean": 0.0734,
+          "std": 0.0092
+        },
+        "ece": {
+          "mean": 0.0625,
+          "std": 0.0082
+        },
+        "mean_weight_meta": {
+          "mean": 0.5,
+          "std": 0.0
+        },
+        "mean_weight_ecg": {
+          "mean": 0.5,
+          "std": 0.0
+        }
+      }
+    }
+  },
+  "lead1_vs_lead12_fallback": {
+    "auroc_12lead": 0.9753,
+    "auroc_1lead_fallback": 0.7078,
+    "ece_12lead": 0.0735,
+    "ece_1lead_fallback": 0.4533
+  },
+  "conformal_alpha_0_10": {
+    "empirical_coverage": {
+      "mean": 0.9302,
+      "std": 0.0115
+    },
+    "uncertain_rate": {
+      "mean": 0.0428,
+      "std": 0.0318
+    },
+    "singleton_accuracy": {
+      "mean": 0.9273,
+      "std": 0.0099
+    },
+    "mean_set_size": {
+      "mean": 1.0428,
+      "std": 0.0318
+    }
+  },
+  "subgroup_fairness_fold10": {
+    "threshold": 0.6545,
+    "by_sex": {
+      "Female": {
+        "n": 79,
+        "n_pos": 36,
+        "prevalence": 0.4557,
+        "pos_pred_rate": 0.3924,
+        "auroc": 0.9671,
+        "auprc": 0.9703,
+        "sensitivity": 0.8333,
+        "specificity": 0.9767,
+        "f1": 0.8955,
+        "brier": 0.0716,
+        "ece": 0.1092
+      },
+      "Male": {
+        "n": 69,
+        "n_pos": 35,
+        "prevalence": 0.5072,
+        "pos_pred_rate": 0.4058,
+        "auroc": 0.9681,
+        "auprc": 0.9748,
+        "sensitivity": 0.8,
+        "specificity": 1.0,
+        "f1": 0.8889,
+        "brier": 0.0825,
+        "ece": 0.0838
+      }
+    },
+    "by_age": {
+      "<50": {
+        "n": 33,
+        "n_pos": 3,
+        "prevalence": 0.0909,
+        "pos_pred_rate": 0.0606,
+        "auroc": 0.9,
+        "auprc": 0.6465,
+        "sensitivity": 0.3333,
+        "specificity": 0.9667,
+        "f1": 0.4,
+        "brier": 0.0688,
+        "ece": 0.0799
+      },
+      "50-64": {
+        "n": 51,
+        "n_pos": 24,
+        "prevalence": 0.4706,
+        "pos_pred_rate": 0.3529,
+        "auroc": 0.9537,
+        "auprc": 0.9568,
+        "sensitivity": 0.75,
+        "specificity": 1.0,
+        "f1": 0.8571,
+        "brier": 0.0987,
+        "ece": 0.1087
+      },
+      ">=65": {
+        "n": 64,
+        "n_pos": 44,
+        "prevalence": 0.6875,
+        "pos_pred_rate": 0.6094,
+        "auroc": 0.9773,
+        "auprc": 0.991,
+        "sensitivity": 0.8864,
+        "specificity": 1.0,
+        "f1": 0.9398,
+        "brier": 0.0633,
+        "ece": 0.1116
+      }
+    },
+    "gaps": {
+      "sex_auroc_gap": 0.001,
+      "sex_sensitivity_gap": 0.0333,
+      "sex_specificity_gap": 0.0233,
+      "sex_ece_gap": 0.0254,
+      "age_auroc_gap": 0.0773,
+      "age_sensitivity_gap": 0.5531,
+      "age_specificity_gap": 0.0333,
+      "age_ece_gap": 0.0317
+    }
+  },
+  "integrated_gradients_metadata": {
+    "target_modality": "patient",
+    "n_samples": 48,
+    "mean_completeness_delta_per_sample": 0.00034,
+    "top_features": [
+      {
+        "feature": "Age",
+        "raw_feature": "age",
+        "mean_abs_ig": 0.12591,
+        "mean_signed_ig": 0.0472
+      },
+      {
+        "feature": "Weight",
+        "raw_feature": "weight",
+        "mean_abs_ig": 0.03165,
+        "mean_signed_ig": -0.02098
+      },
+      {
+        "feature": "Weight Missing",
+        "raw_feature": "weight_missing",
+        "mean_abs_ig": 0.02949,
+        "mean_signed_ig": 0.02949
+      },
+      {
+        "feature": "Height Missing",
+        "raw_feature": "height_missing",
+        "mean_abs_ig": 0.01503,
+        "mean_signed_ig": 0.01483
+      },
+      {
+        "feature": "Bmi",
+        "raw_feature": "bmi",
+        "mean_abs_ig": 0.01272,
+        "mean_signed_ig": -0.00413
+      },
+      {
+        "feature": "Height",
+        "raw_feature": "height",
+        "mean_abs_ig": 0.00687,
+        "mean_signed_ig": 0.00613
+      },
+      {
+        "feature": "Sex Male",
+        "raw_feature": "sex_male",
+        "mean_abs_ig": 0.00637,
+        "mean_signed_ig": 0.00616
+      }
+    ]
+  }
+}

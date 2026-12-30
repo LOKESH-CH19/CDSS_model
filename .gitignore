@@ -53,3 +53,7 @@ datasets/synthetic/*.npz
 # Large ML Weights (keep baseline config/metadata)
 models/artifacts/*.bin
 models/artifacts/*.weights
+
+# Large cached arrays & Office lock files
+models/research/ptbxl_full/*.npy
+~$*

@@ -1,0 +1,31 @@
+# Draft Comparison Report & Phase 1 Audit Matrix
+
+## 1. Sources Compared
+- **Draft 1 (`ADME v1`, 6 pages):** `docs/ADME_IEEE_Research_Paper.pdf` / `.docx` — UCI Cleveland (`N = 303`, `n_test = 46`) with cached synthetic blood/ECG demonstration streams, real authors block, Eq. (6) truncated in PDF render.
+- **Draft 2 (`ADME v2`, 8 pages):** `docs/ADME_IEEE_Conference_Paper_PublishReady.pdf` / `.docx` — Full PhysioNet PTB-XL v1.0.3 (`N = 18,845`), UCI 4-Cohort (`N = 920`), `ECGEncoderV2` (GroupNorm + lead-dropout), 5-head ensemble, Split Conformal, Integrated Gradients, subgroup fairness, and LOHO external tests. Contained placeholder authors (`[First Author Name]`) and severely clipped/overflowing Tables I–V.
+- **Project Implementation (Primary Source of Truth):** Complete source tree (`ml/`, `backend/`, `models/metadata/`, `models/research/`, `datasets/`, `tests/`).
+
+## 2. Phase 1 Audit Comparison Matrix
+
+| Research Component | Draft 1 | Draft 2 | Project Verification | Final Decision |
+| :--- | :--- | :--- | :--- | :--- |
+| **Title & Authorship** | Real 5 authors (`T. Rajasri`, `Lokesh Chitturi`, `Matta Mohit Kumar Swamy`, `Kavuri Surya Teja`, `Mandapati Avinash`); title reflects v1 only | Placeholder authors (`[First Author Name]`, etc.); title covers lead-dropout & conformal uncertainty | Confirmed college/author identity matches Resource A & Draft 1 | **Merged:** Retain real 5-author block + updated ALL-CAPS title capturing ADME + lead-dropout + conformal uncertainty |
+| **Research Problem** | Asynchronous vitals/blood/ECG missingness; zero-imputation collapse | Adds synthetic label-shift masking, BatchNorm `bs=1` instability, lack of distribution-free uncertainty, single-lead wearable shift | Confirmed in `ml/models/ecg_encoder.py`, `ml/audit_robustness.py`, `ml/calibration/uncertainty.py` | **Use Draft 2 + Draft 1 framing** freshly rewritten |
+| **Research Gap** | Lightweight missing-modality fusion + honest synthetic audit | Adds real-cohort clinical-scale testing, conformal triage, BatchNorm-free 12-lead encoder, direct IG | Confirmed by codebase evolution and `docs/*.md` | **Consolidated** across 5 literature themes + Table 1 comparison matrix |
+| **Proposed Methodology** | Legacy `ECGEncoder` (1-lead, BatchNorm1d), 1-head risk MLP, heuristic entropy | `ECGEncoderV2` (12-lead, GroupNorm, stochastic lead-dropout), 4-way fusion, 5-head ensemble, Split Conformal, direct IG | Verified in `ml/models/`, `ml/calibration/uncertainty.py`, `ml/explainability/shap_explainer.py` | **Primary: v2**, keeping v1 documented clearly as isolated legacy demo & regression audit |
+| **Architecture & Params** | 3-tier FastAPI + React + SQLAlchemy (9 tables); v1 single-lead | Mentions "compact (~24K parameters)" | Verified: v1 = **21,474**; v2 PTB-XL (`d_P=7`) = **24,278**; v2 20-feat = **25,110** | **Report exact verified counts** + clean Fig. 1 showing dual-track isolation |
+| **Mathematical Formulation** | Eq. (6) **truncated/clipped** (`c = 0.50 + 0.48(1 - H(`) | Eq. (1)–(3) present; slight docstring mismatch on `QualityGatedEntropyFusion` (`log(q_m+eps)` vs raw `q_logits`) | Verified exact `forward()` in `ml/models/fusion.py` & `ml/calibration/temp_scale.py` | **Fixed Eq. (6)** + exact code-faithful Equations (1)–(8) with true Word subscripts |
+| **Datasets** | UCI Cleveland `N = 303` + synthetic blood/ECG cache | PTB-XL `N = 18,845` (16,519 pts, 0 overlap) + UCI 4-cohort `N = 920` + legacy `N = 303` | Independently verified via pandas on CSVs: exact counts & **0** patient overlap | **Primary: PTB-XL full + UCI 4-Cohort**; legacy Cleveland strictly for audit |
+| **Experimental Setup** | 70/15/15 stratified (seed 42), 5-fold CV (50 ep) | PTB-XL official folds 1–8/9/10 (25 ep, 3 seeds); UCI 5×5 CV + CH→SV + LOHO | Verified in `train_ptbxl_full.py`, `train_research_real.py`, `train_fusion.py` | **Report exact verified configs** including exact lead-dropout probs (0.20/0.10 full; 0.25/0.15 subset) |
+| **Results** | Small `n=46` CIs (`0.7962–0.9752`), synthetic blood logreg `0.9714` | Full PTB-XL Fold 10 `0.9578 ± 0.0012` (ECE `0.0185`), 1L fallback `0.9105`, UCI `0.8848` vs LogReg `0.9005` | Every single metric cross-checked against JSONs in `models/research/` & `models/metadata/` | **Primary: real-cohort tables (Tables 4–7)** + concise legacy audit (Sec. V-E) |
+| **Evaluation Metrics** | AUROC, AUPRC, Sens, Spec, F1, Brier, ECE, bootstrap CIs | Adds conformal coverage/uncertain rate/singleton acc., fairness gaps, IG completeness Δ, 12-lead share | All verified in JSON outputs | **Consolidated** with explicit 2,000-resample 95% CIs and half-up rounding |
+| **Contributions** | Single model across all 7 subsets + honest audit | 4 focused v2 contributions (GroupNorm+LD, real cohorts, 4-way benchmark, safety/fairness/IG) | Fully backed by code & artifacts | **Retain 4 defensible contributions**, explicitly noting standard components as reused baselines |
+| **Software Verification** | 21/21 pytest (16 unit + 5 integration) | 27/27 unit + 5/5 integration | Live run in this session: **27/27 unit tests PASSED**; 5 integration tests present in `test_api.py` (blocked by sandbox asyncio loopback) | **State accurately:** 27/27 unit passed live; 5 integration documented in logs, skipped in sandbox |
+| **Limitations** | 7 honest limitations (small N, synthetic leakage, proxy label) | 3 concise limitations (no 3-mod real data yet, proxy labels, prevalence shift) | Confirmed by data/metrics (`0.8964` conformal < 0.90; `<50` sens 0.6623; Switz ECE 0.2882) | **6 comprehensive limitations** merging strongest honest points of both drafts |
+
+## 3. Defects Fixed from Earlier Drafts
+1. **Draft 1 Truncated Equation (6):** Reconstructed completely as `p_cal = σ(z / T_a), c_heur = 0.50 + 0.48 · (1 − H(p_cal))`.
+2. **Draft 2 Clipped Tables I–V:** All seven tables rebuilt with fixed XML widths summing to ≤ 3.44 in, verified zero clipping at 2× zoom on every PDF page.
+3. **Draft 2 Placeholder Authors:** Restored verified five-author block from Draft 1 / Resource A.
+4. **Draft 2 Sparse 8-Page Pagination:** Tightened into 6 crisp, fully balanced pages matching Resource A's exact length and visual cadence.
+5. **Draft 2 Reference [23] Title/Pages Error:** Corrected Angelopoulos & Bates to published monograph title (*"Conformal prediction: A gentle introduction"*, pp. 494–605).

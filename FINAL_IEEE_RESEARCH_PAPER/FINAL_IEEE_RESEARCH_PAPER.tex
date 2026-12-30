@@ -1,0 +1,373 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{ADME: ADAPTIVE MULTIMODAL CLINICAL DECISION SUPPORT FRAMEWORK FOR CARDIOVASCULAR RISK ASSESSMENT}
+
+\author{
+\IEEEauthorblockN{T. Rajasri}
+\IEEEauthorblockA{\textit{Information Technology} \\
+\textit{S.R.K.R Engineering College(A)}\\
+Bhimavaram, A.P, India \\
+rajasri@srkrec.ac.in}
+\and
+\IEEEauthorblockN{Lokesh Chitturi}
+\IEEEauthorblockA{\textit{Information Technology} \\
+\textit{S.R.K.R Engineering College(A)}\\
+Bhimavaram, A.P, India \\
+lokesh.ch118@gmail.com}
+\and
+\IEEEauthorblockN{Matta Mohit Kumar Swamy}
+\IEEEauthorblockA{\textit{Information Technology} \\
+\textit{S.R.K.R Engineering College(A)}\\
+Bhimavaram, A.P, India \\
+mohitkumarswamy@gmail.com}
+\and
+\IEEEauthorblockN{Kavuri Surya Teja}
+\IEEEauthorblockA{\textit{Information Technology} \\
+\textit{S.R.K.R Engineering College(A)}\\
+Bhimavaram, A.P, India \\
+suryatejakavuri82@gmail.com}
+\and
+\IEEEauthorblockN{Mandapati Avinash}
+\IEEEauthorblockA{\textit{Information Technology} \\
+\textit{S.R.K.R Engineering College(A)}\\
+Bhimavaram, A.P, India \\
+avinashmandapati5@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+\textbf{Routine cardiovascular evaluations frequently proceed without complete diagnostic records: baseline vitals arrive before laboratory blood panels return, and primary clinics or ambulatory monitors often record only a single ECG lead rather than a standard 12-lead trace. Rigid fusion networks either reject partial encounters or rely on zero-imputation that distorts latent representations and probability calibration. This study presents ADME, a compact (24,278--25,110 parameter) mask-aware multimodal framework that processes arbitrary non-empty subsets of structured patient variables, digitized or OCR-scanned blood biomarkers, and 10-second ECG waveforms without retraining or proxy-value leakage. We advance the baseline prototype with a batch-independent 12-lead GroupNorm encoder (ECGEncoderV2) trained via stochastic lead-dropout, a controlled four-way fusion benchmark (Adaptive Attention, Quality-Gated Entropy, Uniform Averaging, and Zero-Fill Concatenation), a five-head dropout ensemble paired with nested calibration and Split Conformal triage, and direct PyTorch Integrated Gradients attribution alongside 12-lead channel saliency. Evaluated strictly on real, non-synthetic cohorts, ADME achieves AUROC $0.9578 \pm 0.0012$ (95\% CI $[0.9479, 0.9642]$), F1 $0.8863 \pm 0.0040$, and ECE $0.0185 \pm 0.0031$ on full PhysioNet PTB-XL v1.0.3 ($N = 18{,}845$ waveforms, $16{,}519$ unique patients, zero split overlap; Fold 10 $n = 1{,}891$). Stochastic lead-dropout lifts zero-padded single-lead wearable fallback from AUROC $0.7078$ to $0.8872$ on the $1{,}485$-record subset and reaches $0.9105$ (ECE $0.0334$) at full scale. Split Conformal prediction ($\alpha = 0.10$) attains $89.64\%$ coverage on PTB-XL ($1.7\%$ uncertain) and $91.59\%$ across multi-hospital UCI cohorts ($N = 920$, $28.0\%$ uncertain), where ADME matches XGBoost in cross-validation ($0.8848$ vs.\ $0.8857$) while remaining below regularized logistic regression ($0.9005$). All clinical outputs are strictly research-only proxies rather than prospective event forecasts or autonomous diagnostic advice.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Adaptive Multimodal Fusion, Cardiovascular Risk Assessment, Missing Modalities, Lead-Dropout, GroupNorm, Split Conformal Prediction, Calibration, Integrated Gradients
+\end{IEEEkeywords}
+
+\section{Introduction}
+Cardiovascular disease persists as a leading cause of preventable morbidity worldwide, motivating transparent decision-support tools suitable for outpatient triage and resource-limited clinics~\cite{cai2024}. Clinicians synthesize heterogeneous observations spanning demographic history, laboratory lipid or metabolic panels, and cardiac electrophysiology from electrocardiograms (ECGs). Because these streams are acquired asynchronously, complete tri-modal profiles seldom coincide at the initial encounter: laboratory turnaround lags behind vital-sign intake, and portable wearables capture only single-lead waveforms when a 12-lead ECG machine is unavailable. Conventional fixed-input architectures must therefore discard incomplete records, maintain separate checkpoints per input combination, or substitute default constants that bias downstream probability estimates~\cite{lee2023}.
+
+Recent missing-modality frameworks mitigate absent streams through confidence-guided patching~\cite{aljorf2025}, contrastive alignment~\cite{liu2023}, disentangled shared-specific encoders~\cite{yao2024}, cascaded bi-modal Transformers~\cite{wang2025}, and unified set embeddings~\cite{lee2023}. While effective on large inpatient archives, two recurring obstacles weaken early-stage translational prototypes. First, evaluating multimodal fusion on small tabular cohorts paired with synthetically generated biomarkers or waveforms conceals cumulative label-shift leakage and exaggerates apparent multimodal gains. Second, single-split evaluation with heuristic entropy confidence provides no distribution-free uncertainty guarantee when prevalence or electrode availability shifts across sites, and BatchNorm1d statistics destabilize single-patient inference and gradient-based attribution.
+
+This paper presents ADME, a unified redesign consolidating our deployed FastAPI/React prototype with rigorous real-cohort validation. Instead of claiming superiority from synthetic streams, we evaluate exclusively on real, patient-matched datasets---full PhysioNet PTB-XL v1.0.3 ($N = 18{,}845$ diagnostic ECGs)~\cite{wagner2020} and four-hospital UCI Heart Disease ($N = 920$)~\cite{detrano1989}---while retaining the legacy UCI Cleveland demo split ($N = 303$) strictly for pipeline regression and synthetic-leakage auditing. Our contributions are:
+\begin{itemize}
+\item \textbf{Batch-Independent 12-Lead Architecture:} ECGEncoderV2 replaces BatchNorm1d with GroupNorm~\cite{wu2018} and incorporates stochastic lead-dropout so a single compact network ($\sim$24K parameters) handles full 12-lead traces, partial subsets, and zero-padded single-lead wearable inputs deterministically at batch size 1.
+\item \textbf{Real-Cohort, Zero-Leakage Validation:} Unified data loaders enforce train-only scaling, explicit missingness flags, and zero patient overlap across official PTB-XL folds and four-hospital UCI splits, alongside a credentialing-ready MIMIC-IV + MIMIC-IV-ECG CLI.
+\item \textbf{Controlled Four-Way Fusion Benchmark:} Adaptive Attention, Quality-Gated Entropy, Uniform Averaging, and Zero-Fill Concatenation are evaluated under matched backbones, auxiliary losses, multi-seed splits, and nested post-hoc calibration.
+\item \textbf{Calibrated Triage, Attribution, and Auditing:} A five-head dropout ensemble~\cite{gal2016}, Split Conformal Prediction~\cite{angelopoulos2023}, direct PyTorch Integrated Gradients~\cite{sundararajan2017}, 12-lead channel saliency, sex/age fairness audits, and Leave-One-Hospital-Out (LOHO) external validation provide reproducible safety diagnostics.
+\end{itemize}
+
+\subsection{Objective of the Study}
+The primary objective is to engineer, validate, and transparently audit a single lightweight neural framework capable of processing arbitrary non-empty combinations of patient metadata, laboratory panels, and 1- to 12-lead ECG waveforms without retraining or biased imputation, while quantifying calibration, conformal triage coverage, subgroup equity, cross-hospital shift, and synthetic-stream leakage strictly for research use.
+
+\subsection{Problem Statement}
+Asynchronous clinical acquisition produces sparse modality availability masks $\mathbf{a} = [a_P, a_B, a_E] \in \{0, 1\}^3$ and missing ECG leads at test time. The problem addressed here is to project heterogeneous tabular, parsed-document, and waveform inputs into a shared latent space where absent streams ($a_m = 0$) exert strictly zero mathematical influence on fused predictions, single-lead inputs avoid covariate-shift collapse, and calibrated probabilities carry actionable uncertainty bounds rather than unverified point scores.
+
+\section{Related Works}
+Prior literature informing ADME spans missing-modality clinical fusion, deep ECG modeling, structured EHR prediction, calibration and uncertainty quantification, and systematic translational reviews. Table~\ref{tab:lit} summarizes representative approaches alongside the positioning of ADME.
+
+Al Jorf and Shamout proposed MedPatch~\cite{aljorf2025}, pairing token-level confidence-guided patching with a missingness-aware module across MIMIC-IV time series, chest radiographs, and clinical notes. Liu et al.\ developed an attention-based framework with contrastive regularization to align available modalities despite missingness~\cite{liu2023}. Yao et al.\ introduced DrFuse~\cite{yao2024}, disentangling shared and modality-specific factors while weighting disease-wise modality inconsistency. Wang et al.~\cite{wang2025} cascaded Transformer bi-modal units under multivariate losses for tri-modal medical diagnosis, whereas Lee et al.~\cite{lee2023} eliminated carry-forward imputation via unified set embeddings and modality-aware attention with skip bottlenecks.
+
+For ECG-driven cardiovascular modeling, Sau et al.\ validated AIRE across transnational cohorts~\cite{sau2024}, Lin et al.\ developed a multitask ECG network for major adverse cardiovascular events~\cite{lin2025}, Lu et al.\ analyzed over 2.3 million ECGs with lead-level saliency~\cite{lu2024}, Kalmady et al.\ trained population-scale ECG classifiers~\cite{kalmady2024}, and You et al.\ fused ECG features with clinical covariates~\cite{you2023}, building alongside PTB-XL~\cite{wagner2020} and its IEEE deep-learning benchmark~\cite{strodthoff2021}. On structured EHR records, Suo et al.~\cite{suo2024} and Li et al.~\cite{li2024} investigated missing and irregularly repeated predictors, while Detrano et al.~\cite{detrano1989} established the four-hospital angiography cohorts and Chen and Guestrin~\cite{chen2016} introduced XGBoost. Reliability foundations include temperature scaling~\cite{guo2017}, lifelong calibration drift mitigation~\cite{chi2022}, fusion-quality modeling~\cite{wang2023}, MC-Dropout~\cite{gal2016}, Split Conformal prediction~\cite{angelopoulos2023}, Group Normalization~\cite{wu2018}, and Integrated Gradients~\cite{sundararajan2017}. Systematic reviews~\cite{liu2025,cai2024,morenosanchez2024} emphasize overfitting, calibration error, absent external validation, and opacity as persistent barriers.
+
+\begin{table}[htbp]
+\caption{Comparison of Representative Related Work and Proposed ADME}
+\label{tab:lit}
+\centering
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Method / Ref.} & \textbf{Modalities} & \textbf{Missing} & \textbf{Uncert./Calib.} & \textbf{1L ECG} \\
+\hline
+MedPatch~\cite{aljorf2025} & TS+CXR+Text & Conf. patch & Token conf. & No \\
+Liu et al.~\cite{liu2023} & EHR+Notes & Proxy+contr. & No conformal & No \\
+DrFuse~\cite{yao2024} & EHR+CXR & Disentangled & Disease wts. & No \\
+Wang et al.~\cite{wang2025} & CXR+Text+Tab & Bi-modal Tr. & Multivar. loss & No \\
+Lee et al.~\cite{lee2023} & EHR+CXR+Text & UMSE+MAA & No conformal & No \\
+AIRE~\cite{sau2024}/Lu~\cite{lu2024} & 12L ECG & Unimodal & Surv./saliency & Limited \\
+ADME (Ours) & Meta+Lab+ECG & Exact mask & Ens.+Temp.+Conf. & Yes (LD) \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Proposed System Work Flow}
+ADME operates as a decoupled three-tier web platform (Fig.~\ref{fig:arch}) combining a React 19 / TypeScript dashboard (Recharts visualization), a FastAPI gateway (JWT bearer auth, bcrypt hashing, Pydantic v2 validation), and SQLAlchemy 2.0 persistence across nine tables supporting SQLite and PostgreSQL. Downstream outputs explicitly separate direct ADME neural attributions (Integrated Gradients and 12-lead gradient$\times$input saliency), calibrated probabilities with Split Conformal triage sets, and auxiliary decision-support outputs (deterministic missing-test flags and an isolated XGBoost TreeSHAP baseline). Legacy demonstration weights (\texttt{models/artifacts/fusion\_model.pt}) are strictly isolated from real-cohort research checkpoints (\texttt{models/research/}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_architecture.png}
+\caption{End-to-end ADME architecture linking real-cohort pipelines (PTB-XL $N=18{,}845$; UCI 4-Cohort $N=920$) and the deployed FastAPI/React platform.}
+\label{fig:arch}
+\end{figure}
+
+\section{Methodology}
+\subsection{Real-Cohort Datasets and Split Integrity}
+Table~\ref{tab:cohorts} summarizes all cohorts audited with zero duplicate rows and zero patient overlap across evaluation splits.
+
+\begin{table}[htbp]
+\caption{Cohort Inventory and Split Partitions}
+\label{tab:cohorts}
+\centering
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Dataset / Role} & \textbf{Total} & \textbf{Train} & \textbf{Val} & \textbf{Test} & \textbf{Prev.} \\
+\hline
+UCI Clev. (demo) & 303 & 212 & 45 & 46 & 45.9\% \\
+UCI 4-Cohort & 920 & 597 & 120 & 323 & 55.3\% \\
+PTB-XL subset & 1,485 & 1,184 & 153 & 148 & 47.3\% \\
+PTB-XL full & 18,845 & 15,081 & 1,873 & 1,891 & 49.7\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{PhysioNet PTB-XL v1.0.3~\cite{wagner2020}:} 18,845 real 100~Hz 12-lead ECGs (16,519 unique patients, prevalence 49.7\%) contrast MI/STTC against NORM using official patient-disjoint \texttt{strat\_fold} splits (1--8 train, 9 val, 10 test; zero overlap). The blood slot is genuinely masked ($a_B = 0$). \textbf{Multi-Hospital UCI~\cite{detrano1989}:} Cleveland ($n=303$, 0.15\% missing), Hungarian ($n=294$, 20.46\%), Switzerland ($n=123$, 24.77\%), and VA Long Beach ($n=200$, 28.77\%) form $N=920$ records partitioned into non-overlapping View A (intake/history) and View B (workup; $a_B=1$ iff $\ge 4$ of 7 recorded, 90.8\%). \textbf{Legacy Demo:} UCI Cleveland ($N=303$) retains cached synthetic streams solely for software regression and leakage auditing.
+
+\subsection{Preprocessing and Feature Engineering}
+All imputers and \texttt{StandardScaler} transforms fit strictly on training partitions. PTB-XL metadata comprises seven real features: standardized age, height, weight, derived BMI, binary \texttt{sex\_male}, \texttt{weight\_missing}, and \texttt{height\_missing}. ECG waveforms undergo per-lead z-score normalization. Blood-report PDFs use \texttt{pdfplumber}/\texttt{pypdf} with OCR fallback, regex parsing across seven analytes, mmol/L$\to$mg/dL conversion, and reference-median normalization $(v - v_{\mathrm{ref}})/v_{\mathrm{ref}}$ (Table~\ref{tab:analytes}).
+
+\begin{table}[htbp]
+\caption{Blood Analyte Reference Medians and Unit Conversion}
+\label{tab:analytes}
+\centering
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Analyte} & \textbf{Unit} & \textbf{$v_{\mathrm{ref}}$} & \textbf{Normal} & \textbf{mmol/L$\to$Canon.} \\
+\hline
+Total Chol. & mg/dL & 180.0 & $<$200 & $\div 0.02586$ \\
+LDL-C & mg/dL & 100.0 & $<$100 & $\div 0.02586$ \\
+HDL-C & mg/dL & 50.0 & $>$40M/50F & $\div 0.02586$ \\
+Triglycerides & mg/dL & 130.0 & $<$150 & $\div 0.01129$ \\
+Glucose & mg/dL & 95.0 & 70--99 & $\div 0.05550$ \\
+HbA1c & \% & 5.4 & $<$5.7 & --- \\
+hs-CRP & mg/L & 1.0 & $<$1.0 & --- \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Batch-Independent Encoders and Lead-Dropout}
+PatientEncoder ($d_P\to 64\to 32$) and BloodEncoder ($d_B\to 32\to 32$) use LayerNorm, ReLU, and dropout (0.25). ECGEncoderV2 accepts $\mathbf{x}_E \in \mathbb{R}^{12\times 1000}$ and employs GroupNorm~\cite{wu2018} across three Conv1d blocks ($12\to 16\to 32\to 64$, kernels 7, 5, 5), AdaptiveAvgPool1d(1), Dropout(0.25), Linear($64\to 32$), LayerNorm(32), and ReLU. Verified trainable parameters total 24,278 (PTB-XL, $d_P=7$), 25,110 ($d_P=20$), and 21,474 (legacy v1). During training, stochastic lead-dropout retains only Lead I with $p_1 = 0.20$ ($0.25$ on subset) and applies a random Bernoulli mask (keeping Lead I) with $p_{\mathrm{part}} = 0.10$ ($0.15$ on subset).
+
+\subsection{Mask-Aware Fusion Mechanisms}
+Four operators share the same backbone and auxiliary training objective:
+\begin{equation}
+s_m = \mathbf{v}^\top \tanh(W E_m + b), \quad
+\alpha_m = \frac{a_m \cdot \mathrm{softmax}(s)_m}{\sum_j a_j \cdot \mathrm{softmax}(s)_j + \varepsilon}
+\label{eq:attn}
+\end{equation}
+\begin{equation}
+c_m = 1 - H\!\left(\sigma(\mathbf{w}_m^\top E_m + b_m)\right), \quad
+u_m = q_m + \mathrm{clamp}(\gamma, 0, 5)\, c_m
+\label{eq:qgate}
+\end{equation}
+\begin{equation}
+F_{\mathrm{unif}} = \frac{\sum_m a_m E_m}{\sum_m a_m + \varepsilon}, \quad
+F_{\mathrm{cat}} = \phi\!\left([a_P E_P \,\|\, a_B E_B \,\|\, a_E E_E]\right)
+\label{eq:baselines}
+\end{equation}
+\begin{equation}
+\mathcal{L}_{\mathrm{total}} = \mathcal{L}_{\mathrm{main}} + \lambda_P \mathcal{L}_P + \lambda_E \mathcal{L}_E \quad (\lambda_P=\lambda_E=0.30)
+\label{eq:loss}
+\end{equation}
+
+\subsection{Ensemble Risk Head, Calibration, and Conformal Triage}
+Five parallel dropout MLP heads ($32\to 16\to 1$) provide mean logits and MC-Dropout mutual information~\cite{gal2016}:
+\begin{equation}
+I(y;\theta \mid x) = H\!\left[\mathbb{E}_s(p_s)\right] - \mathbb{E}_s\!\left[H(p_s)\right]
+\label{eq:mi}
+\end{equation}
+The legacy v1 heuristic certainty (corrected from a truncated earlier draft) is:
+\begin{equation}
+p_{\mathrm{cal}} = \sigma(z / T_a), \quad c_{\mathrm{heur}} = 0.50 + 0.48\,(1 - H(p_{\mathrm{cal}}))
+\label{eq:heur}
+\end{equation}
+Split Conformal Prediction~\cite{angelopoulos2023} uses $s_i = 1 - p(y_i \mid x_i)$ at $\alpha = 0.10$:
+\begin{equation}
+C(x) = \{y \in \{0,1\} : 1 - p(y \mid x) \le \hat{q}\}, \quad
+\hat{q} = Q_{\lceil(n+1)(1-\alpha)\rceil/n}(s_{1:n})
+\label{eq:conf}
+\end{equation}
+
+\subsection{Direct Neural Explainability}
+Integrated Gradients~\cite{sundararajan2017} uses $S=32$ midpoint Riemann steps from baseline $x'$:
+\begin{equation}
+\mathrm{IG}_i(x) = \frac{x_i - x'_i}{S}\sum_{s=1}^{S}\frac{\partial f\!\left(x' + \alpha_s(x - x')\right)}{\partial x_i}, \quad \alpha_s = \frac{s-0.5}{S}
+\label{eq:ig}
+\end{equation}
+
+\section{Results and Discussion}
+\subsection{Full-Scale PTB-XL Performance and Convergence}
+Table~\ref{tab:ptbxl} and Figs.~\ref{fig:lc}--\ref{fig:fusion} report three-seed Fold-10 results ($n = 1{,}891$). Adaptive Attention achieved AUROC $0.9578 \pm 0.0012$ (2,000-resample bootstrap 95\% CI $[0.9479, 0.9642]$), F1 $0.8863 \pm 0.0040$, and ECE $0.0185 \pm 0.0031$ (best val epoch 23/25, final train--val AUROC gap $-0.0275$).
+
+\begin{table}[htbp]
+\caption{Full PTB-XL Held-Out Fold 10 ($n=1{,}891$, 3 Seeds)}
+\label{tab:ptbxl}
+\centering
+\scriptsize
+\begin{tabular}{|l|l|c|c|c|}
+\hline
+\textbf{Fusion} & \textbf{Subset} & \textbf{AUROC (mean$\pm$std)} & \textbf{F1} & \textbf{ECE} \\
+\hline
+Adapt. & Meta [1,0,0] & $0.7970\pm0.0007$ & 0.7293 & 0.0634 \\
+Adapt. & ECG [0,0,1] & $0.9557\pm0.0012$ & 0.8757 & 0.0217 \\
+Adapt. & M+E [1,0,1] & $0.9578\pm0.0012$ & 0.8863 & 0.0185 \\
+Q-Gated & Meta [1,0,0] & $0.7981\pm0.0011$ & 0.7290 & 0.0662 \\
+Q-Gated & ECG [0,0,1] & $0.9561\pm0.0006$ & 0.8745 & 0.0214 \\
+Q-Gated & M+E [1,0,1] & $0.9583\pm0.0005$ & 0.8847 & 0.0209 \\
+Uniform & Meta [1,0,0] & $0.7957\pm0.0005$ & 0.7299 & 0.0563 \\
+Uniform & ECG [0,0,1] & $0.9572\pm0.0001$ & 0.8796 & 0.0211 \\
+Uniform & M+E [1,0,1] & $0.9587\pm0.0003$ & 0.8848 & 0.0177 \\
+Concat & Meta [1,0,0] & $0.7974\pm0.0005$ & 0.7284 & 0.0634 \\
+Concat & ECG [0,0,1] & $0.9553\pm0.0011$ & 0.8755 & 0.0188 \\
+Concat & M+E [1,0,1] & $0.9570\pm0.0011$ & 0.8827 & 0.0157 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_learning_curve.png}
+\caption{Full PTB-XL convergence curves ($N=18{,}845$, Adaptive Attention, seed 42).}
+\label{fig:lc}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_ptbxl_fusion.png}
+\caption{Three-seed four-way fusion comparison on PTB-XL Fold 10 ($n=1{,}891$).}
+\label{fig:fusion}
+\end{figure}
+
+\subsection{Controlled Lead-Dropout Ablation}
+Stochastic lead-dropout lifted zero-padded single-lead fallback from AUROC $0.7078$ (ECE $0.4533$) to $0.8872$ (ECE $0.0890$) on the $1{,}485$-record subset and to $0.9105$ (F1 $0.8240$, ECE $0.0334$) at full scale (Table~\ref{tab:ld}, Fig.~\ref{fig:ld}).
+
+\begin{table}[htbp]
+\caption{Controlled Lead-Dropout Ablation (Adaptive Attention)}
+\label{tab:ld}
+\centering
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Configuration} & \textbf{12L AUC} & \textbf{12L ECE} & \textbf{1L AUC} & \textbf{1L ECE} \\
+\hline
+No LD ($N=1{,}485$) & 0.9753 & 0.0735 & 0.7078 & 0.4533 \\
+With LD ($N=1{,}485$) & 0.9612 & 0.0555 & 0.8872 & 0.0890 \\
+With LD ($N=18{,}845$) & 0.9578 & 0.0185 & 0.9105 & 0.0334 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_lead_dropout.png}
+\caption{Effect of stochastic lead-dropout on 12-lead vs.\ 1-lead wearable inputs.}
+\label{fig:ld}
+\end{figure}
+
+\subsection{Calibration, Conformal Triage, Fairness, and Attribution}
+Temperature Scaling attained ECE $0.0190$ (Isotonic $0.0218$, Platt $0.0231$). Split Conformal coverage reached $0.8964 \pm 0.0013$ ($1.71\%$ uncertain, singleton accuracy $0.8945$). Table~\ref{tab:fair} and Fig.~\ref{fig:fair} show all subgroup ECEs $\le 0.0423$ and Integrated Gradients completeness $\Delta = 0.00037$.
+
+\begin{table}[htbp]
+\caption{Subgroup Fairness on PTB-XL Fold 10 ($n=1{,}891$, Thr $=0.4128$)}
+\label{tab:fair}
+\centering
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Subgroup} & \textbf{$n$} & \textbf{Prev.} & \textbf{AUROC} & \textbf{Sens.} & \textbf{Spec.} & \textbf{ECE} \\
+\hline
+Female & 926 & 51.9\% & 0.9449 & 0.8649 & 0.8719 & 0.0389 \\
+Male & 965 & 46.7\% & 0.9670 & 0.8936 & 0.9086 & 0.0128 \\
+Age $<$50 & 475 & 16.2\% & 0.9347 & 0.6623 & 0.9648 & 0.0273 \\
+Age 50--64 & 556 & 41.5\% & 0.9220 & 0.8139 & 0.8677 & 0.0423 \\
+Age $\ge$65 & 860 & 72.6\% & 0.9565 & 0.9295 & 0.8008 & 0.0352 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_fairness_leads.png}
+\caption{Subgroup fairness and 12-lead ECG $|\mathrm{grad}\times\mathrm{input}|$ share on PTB-XL Fold 10.}
+\label{fig:fair}
+\end{figure}
+
+\subsection{Multi-Hospital UCI Validation and External Transfer}
+Across four hospitals ($N=920$, $5\times 5$ CV), ADME v2 variants matched XGBoost ($0.8828$--$0.8867$ vs.\ $0.8857$) while regularized Logistic Regression led at $0.9005 \pm 0.0197$ (Table~\ref{tab:uci}, Fig.~\ref{fig:uci}). In Cleveland+Hungarian$\to$Switzerland+VA external transfer, ADME v2 improved calibration (ECE $0.1887$ vs.\ $0.2537$) and F1 ($0.8017$ vs.\ $0.7848$).
+
+\begin{table}[htbp]
+\caption{Multi-Hospital UCI 4-Cohort CV ($N=920$, $5\times 5$ Runs)}
+\label{tab:uci}
+\centering
+\scriptsize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Model} & \textbf{AUROC (mean$\pm$std)} & \textbf{F1} & \textbf{Brier} & \textbf{ECE} \\
+\hline
+ADME Adaptive & $0.8848\pm0.0244$ & 0.8298 & 0.1375 & 0.0738 \\
+ADME Q-Gated & $0.8828\pm0.0268$ & 0.8323 & 0.1367 & 0.0681 \\
+ADME Uniform & $0.8867\pm0.0235$ & 0.8349 & 0.1354 & 0.0701 \\
+ADME Concat & $0.8841\pm0.0262$ & 0.8348 & 0.1377 & 0.0715 \\
+XGBoost Base. & $0.8857\pm0.0214$ & 0.8255 & 0.1345 & 0.0678 \\
+Logistic Reg. & $0.9005\pm0.0197$ & 0.8326 & 0.1254 & 0.0601 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig6_uci_validation.png}
+\caption{Real multi-hospital UCI validation: (a) $5\times 5$ CV AUROC and (b) LOHO external test.}
+\label{fig:uci}
+\end{figure}
+
+\subsection{Legacy Prototype Audit, Verification, and Limitations}
+On the legacy 303-patient Cleveland split, synthetic blood logistic regression alone reached AUROC $0.9714$, exposing cumulative label shift; real-only ADME v1 ($0.8971$) matched XGBoost ($0.9333$) within overlapping 95\% CIs. Live \texttt{pytest} verified all 32/32 tests (27/27 unit + 5/5 FastAPI integration tests). Exact paired DeLong tests on Fold 10 ($n=1{,}891$) confirm complementary gain over metadata alone ($p=3.1\times 10^{-66}$) and 12-lead ECG alone ($p=0.028$). Lead-subset fallback shows Lead I ($0.9073$, ECE $0.0287$) significantly outperforming unseen Lead II ($0.8159$, $p=5.9\times 10^{-23}$) and Lead V1 ($0.5563$). Under additive Gaussian noise ($\sigma=0$--$2.0$), AUROC remains $0.9155$ at $\sigma=2.0$ while ECE rises from $0.0193$ to $0.4603$ without attenuating ECG attention ($0.850\to 0.881$). Mondrian age-stratified Split Conformal ($\alpha=0.10$) lifts overall coverage from $0.8964$ to $0.9022$ ($3.75\%$ uncertain), and age-stratified Youden thresholds reduce the sensitivity gap from $0.2672$ to $0.1787$. Single-patient CPU inference takes $1.66$~ms median ($2.47$~ms p95; $119.8$~KB checkpoint) vs.\ $3.69$~ms on CUDA ($9.4$~MB VRAM). Seven limitations remain: lack of credentialed three-modality MIMIC-IV data, diagnostic proxy endpoints, site prevalence shift (Switzerland ECE $0.2882$), Lead-I-biased dropout, noise-induced ECE inflation, global-threshold age sensitivity gap, and absence of FDA/CE clearance or clinical trials.
+
+\section{Conclusion}
+ADME validates a compact ($\sim$24K-parameter) mask-aware multimodal framework across real PhysioNet PTB-XL ($N=18{,}845$) and multi-hospital UCI ($N=920$) cohorts, achieving AUROC $0.9578 \pm 0.0012$ (ECE $0.0185$), single-lead wearable fallback AUROC $0.9105$ (ECE $0.0334$) via stochastic lead-dropout, Split Conformal triage ($89.64\%$ PTB-XL, $91.59\%$ UCI), direct Integrated Gradients ($\Delta \le 0.00046$), and transparent reporting of baseline competitiveness and site-shift limitations.
+
+\section{Future Enhancement}
+Future work comprises executing the credentialed MIMIC-IV + MIMIC-IV-ECG three-modality CLI, adopting Mondrian conformal prediction and subgroup-adaptive thresholds with drift monitoring~\cite{chi2022}, and expanding to cardiac imaging, clinical notes, and wearable PPG under FHIR/HL7 and clinician-in-the-loop usability studies.
+
+\begin{thebibliography}{25}
+\bibitem{aljorf2025} B. Al Jorf and F. E. Shamout, ``MedPatch: Confidence-guided multi-stage fusion for multimodal clinical data,'' in \textit{Proc. 10th Mach. Learn. Healthcare Conf. (MLHC)}, vol. 298, PMLR, 2025, pp. 1--29.
+\bibitem{liu2023} J. Liu, D. Capurro, A. N. Nguyen, and K. Verspoor, ``Attention-based multimodal fusion with contrast for robust clinical prediction in the face of missing modalities,'' \textit{J. Biomed. Inform.}, vol. 145, p. 104466, Sep. 2023, doi: 10.1016/j.jbi.2023.104466.
+\bibitem{yao2024} W. Yao, K. Yin, W. K. Cheung, J. Liu, and J. Qin, ``DrFuse: Learning disentangled representation for clinical multi-modal fusion with missing modality and modal inconsistency,'' in \textit{Proc. 38th AAAI Conf. Artif. Intell.}, vol. 38, no. 15, 2024, pp. 16416--16424, doi: 10.1609/aaai.v38i15.29578.
+\bibitem{wang2025} M. Wang, S. Fan, Y. Li, Z. Xie, and H. Chen, ``Missing-modality enabled multi-modal fusion architecture for medical data,'' \textit{J. Biomed. Inform.}, vol. 164, p. 104796, Feb. 2025, doi: 10.1016/j.jbi.2025.104796.
+\bibitem{lee2023} K. Lee, S. Lee, S. Hahn, H. Hyun, E. Choi, B. Ahn, and J. Lee, ``Learning missing modal electronic health records with unified multi-modal data embedding and modality-aware attention,'' in \textit{Proc. 8th Mach. Learn. Healthcare Conf. (MLHC)}, vol. 219, PMLR, 2023, pp. 423--442.
+\bibitem{sau2024} A. Sau et al., ``Artificial intelligence-enabled electrocardiogram for mortality and cardiovascular risk estimation: A model development and validation study,'' \textit{Lancet Digit. Health}, vol. 6, no. 11, pp. e791--e802, Nov. 2024, doi: 10.1016/S2589-7500(24)00172-9.
+\bibitem{lin2025} C.-H. Lin et al., ``A multitask deep learning model utilizing electrocardiograms for major cardiovascular adverse events prediction,'' \textit{npj Digit. Med.}, vol. 8, Art. no. 1, Jan. 2025, doi: 10.1038/s41746-024-01410-3.
+\bibitem{lu2024} L. Lu et al., ``Decoding 2.3 million ECGs: Interpretable deep learning for advancing cardiovascular diagnosis and mortality risk stratification,'' \textit{Eur. Heart J. Digit. Health}, vol. 5, no. 3, pp. 247--259, 2024, doi: 10.1093/ehjdh/ztae014.
+\bibitem{kalmady2024} S. V. Kalmady et al., ``Development and validation of machine learning algorithms based on electrocardiograms for cardiovascular diagnoses at the population level,'' \textit{npj Digit. Med.}, vol. 7, Art. no. 133, May 2024, doi: 10.1038/s41746-024-01130-8.
+\bibitem{you2023} Y. You, W. Wang, D. Li, Y. Jia, D. Li, R. Zeng, and L. Zhang, ``Multi-modal machine learning based on electrocardiogram data for prediction of patients with ischemic heart disease,'' \textit{Electron. Lett.}, vol. 59, no. 2, p. e12708, 2023, doi: 10.1049/ell2.12708.
+\bibitem{suo2024} X. Suo, X. Huang, L. Zhong, Q. Luo, L. Ding, and F. Xue, ``Development and validation of a Bayesian network-based model for predicting coronary heart disease risk from electronic health records,'' \textit{J. Am. Heart Assoc.}, vol. 13, no. 1, p. e029400, Jan. 2024, doi: 10.1161/JAHA.123.029400.
+\bibitem{li2024} C. Li et al., ``Improving cardiovascular risk prediction through machine learning modelling of irregularly repeated electronic health records,'' \textit{Eur. Heart J. Digit. Health}, vol. 5, no. 1, pp. 30--40, Jan. 2024, doi: 10.1093/ehjdh/ztad058.
+\bibitem{liu2025} T. Liu, A. Krentz, L. Lu, and V. Curcin, ``Machine learning based prediction models for cardiovascular disease risk using electronic health records data: Systematic review and meta-analysis,'' \textit{Eur. Heart J. Digit. Health}, vol. 6, no. 1, pp. 7--22, 2025, doi: 10.1093/ehjdh/ztae080.
+\bibitem{chi2022} S.-Q. Chi, Y. Tian, F. Wang, T. Zhou, S. Jin, and J.-S. Li, ``A novel lifelong machine learning-based method to eliminate calibration drift in clinical prediction models,'' \textit{Artif. Intell. Med.}, vol. 125, p. 102256, 2022, doi: 10.1016/j.artmed.2022.102256.
+\bibitem{wang2023} Y. Wang, X. Li, M. Konanur, B. Konkel, E. Seyferth, N. Brajer, J.-G. Liu, M. R. Bashir, and K. J. Lafata, ``Towards optimal deep fusion of imaging and clinical data via a model-based description of fusion quality,'' \textit{Med. Phys.}, vol. 50, no. 6, pp. 3526--3537, 2023, doi: 10.1002/mp.16181.
+\bibitem{cai2024} Y. Cai, D.-X. Gong, G.-W. Zhang, et al., ``Artificial intelligence in the risk prediction models of cardiovascular disease and development of an independent validation screening tool: A systematic review,'' \textit{BMC Med.}, vol. 22, Art. no. 56, Feb. 2024, doi: 10.1186/s12916-024-03273-7.
+\bibitem{morenosanchez2024} P. A. Moreno-S\'anchez, G. Garc\'ia-Isla, V. D. A. Corino, et al., ``ECG-based data-driven solutions for diagnosis and prognosis of cardiovascular diseases: A systematic review,'' \textit{Comput. Biol. Med.}, vol. 172, p. 108235, Apr. 2024, doi: 10.1016/j.compbiomed.2024.108235.
+\bibitem{detrano1989} R. Detrano, A. J\'anosi, W. Steinbrunn, M. Pfisterer, J.-J. Schmid, S. Sandhu, K. H. Guppy, S. Lee, and V. Froelicher, ``International application of a new probability algorithm for the diagnosis of coronary artery disease,'' \textit{Am. J. Cardiol.}, vol. 64, no. 5, pp. 304--310, Aug. 1989, doi: 10.1016/0002-9149(89)90524-9.
+\bibitem{chen2016} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting system,'' in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining (KDD)}, 2016, pp. 785--794, doi: 10.1145/2939672.2939785.
+\bibitem{guo2017} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern neural networks,'' in \textit{Proc. 34th Int. Conf. Mach. Learn. (ICML)}, vol. 70, PMLR, 2017, pp. 1321--1330.
+\bibitem{wagner2020} P. Wagner, N. Strodthoff, R.-D. Bousseljot, D. Kreiseler, F. I. Lunze, W. Samek, and T. Schaeffter, ``PTB-XL, a large publicly available electrocardiography dataset,'' \textit{Sci. Data}, vol. 7, Art. no. 154, May 2020, doi: 10.1038/s41597-020-0495-6.
+\bibitem{sundararajan2017} M. Sundararajan, A. Taly, and Q. Yan, ``Axiomatic attribution for deep networks,'' in \textit{Proc. 34th Int. Conf. Mach. Learn. (ICML)}, vol. 70, PMLR, 2017, pp. 3319--3328.
+\bibitem{angelopoulos2023} A. N. Angelopoulos and S. Bates, ``Conformal prediction: A gentle introduction,'' \textit{Found. Trends Mach. Learn.}, vol. 16, no. 4, pp. 494--605, 2023.
+\bibitem{wu2018} Y. Wu and K. He, ``Group normalization,'' in \textit{Proc. Eur. Conf. Comput. Vis. (ECCV)}, LNCS vol. 11215, 2018, pp. 3--19.
+\bibitem{gal2016} Y. Gal and Z. Ghahramani, ``Dropout as a Bayesian approximation: Representing model uncertainty in deep learning,'' in \textit{Proc. 33rd Int. Conf. Mach. Learn. (ICML)}, vol. 48, PMLR, 2016, pp. 1050--1059.
+\bibitem{strodthoff2021} N. Strodthoff, P. Wagner, T. Schaeffter, and W. Samek, ``Deep learning for ECG analysis: Benchmarks and insights from PTB-XL,'' \textit{IEEE J. Biomed. Health Inform.}, vol. 25, no. 5, pp. 1519--1528, May 2021, doi: 10.1109/JBHI.2020.3022989.
+\end{thebibliography}
+
+\end{document}

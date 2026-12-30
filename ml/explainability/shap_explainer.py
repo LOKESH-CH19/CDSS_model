@@ -196,3 +196,188 @@ def compute_ecg_gradient_saliency(
         "peak_sample_index": peak_sample,
         "sampled_saliency": downsampled,
     }
+
+
+FRIENDLY_CLINICAL_NAMES: Dict[str, str] = {
+    "age": "Age",
+    "trestbps": "Resting Blood Pressure",
+    "chol": "Serum Cholesterol",
+    "thalach": "Max Heart Rate (Thalach)",
+    "oldpeak": "ST Depression (Oldpeak)",
+    "sex_1": "Male Sex",
+    "cp_2": "Atypical Angina",
+    "cp_3": "Non-anginal Pain",
+    "cp_4": "Asymptomatic Chest Pain",
+    "fbs_1": "Fasting Blood Sugar > 120",
+    "restecg_1": "ST-T Wave Abnormality",
+    "restecg_2": "Left Ventricular Hypertrophy",
+    "exang_1": "Exercise Induced Angina",
+    "slope_2": "Flat ST Slope",
+    "slope_3": "Downsloping ST",
+    "ca_1.0": "1 Major Vessel Fluoroscopy",
+    "ca_2.0": "2 Major Vessels Fluoroscopy",
+    "ca_3.0": "3 Major Vessels Fluoroscopy",
+    "thal_6.0": "Fixed Thalassemia Defect",
+    "thal_7.0": "Reversible Thalassemia Defect",
+    "total_cholesterol": "Total Cholesterol",
+    "ldl": "LDL Cholesterol",
+    "hdl": "HDL Cholesterol",
+    "triglycerides": "Triglycerides",
+    "glucose": "Glucose",
+    "hba1c": "HbA1c",
+    "crp": "hs-CRP",
+}
+
+
+class IntegratedGradientsExplainer:
+    """
+    Pure-PyTorch Integrated Gradients (Sundararajan et al., 2017) directly on the
+    ADME neural network (`PatientEncoder`, `BloodEncoder`, and optional `ECGEncoder`)
+    so the multimodal model itself is explained — not only the separate XGBoost baseline.
+
+    Includes the Axiom of Completeness check:
+        delta = | sum(attributions) - (f(x) - f(baseline)) |
+    """
+    def __init__(self, model: torch.nn.Module, n_steps: int = 32):
+        self.model = model
+        self.n_steps = max(8, int(n_steps))
+
+    def _compute_ig_tensor(
+        self,
+        patient_t: torch.Tensor,
+        blood_t: torch.Tensor,
+        ecg_t: torch.Tensor,
+        mask_t: torch.Tensor,
+        target: str = "patient",
+        baseline_t: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, float]:
+        self.model.eval()
+        if target == "patient":
+            inp = patient_t.detach().float()
+        elif target == "blood":
+            inp = blood_t.detach().float()
+        elif target == "ecg":
+            inp = ecg_t.detach().float()
+        else:
+            raise ValueError(f"Unsupported IG target modality: {target}")
+
+        base = torch.zeros_like(inp) if baseline_t is None else baseline_t.detach().float()
+        diff = inp - base
+
+        # Midpoint Riemann rule over alpha in (0, 1)
+        alphas = torch.linspace(0.5 / self.n_steps, 1.0 - 0.5 / self.n_steps, self.n_steps, device=inp.device)
+        total_grad = torch.zeros_like(inp)
+
+        for alpha in alphas:
+            step_x = (base + alpha * diff).detach().requires_grad_(True)
+            p_in = step_x if target == "patient" else patient_t.detach().float()
+            b_in = step_x if target == "blood" else blood_t.detach().float()
+            e_in = step_x if target == "ecg" else ecg_t.detach().float()
+
+            self.model.zero_grad(set_to_none=True)
+            out = self.model(p_in, b_in, e_in, mask_t)
+            logits = out[0] if isinstance(out, tuple) else out
+            score = logits.sum()
+            score.backward()
+            if step_x.grad is not None:
+                total_grad += step_x.grad.detach()
+
+        avg_grad = total_grad / float(self.n_steps)
+        attributions = diff * avg_grad
+
+        with torch.no_grad():
+            def _eval(x_val: torch.Tensor) -> float:
+                p_in = x_val if target == "patient" else patient_t.detach().float()
+                b_in = x_val if target == "blood" else blood_t.detach().float()
+                e_in = x_val if target == "ecg" else ecg_t.detach().float()
+                out = self.model(p_in, b_in, e_in, mask_t)
+                logits = out[0] if isinstance(out, tuple) else out
+                return float(logits.sum().item())
+
+            f_x = _eval(inp)
+            f_b = _eval(base)
+            delta = abs(float(attributions.sum().item()) - (f_x - f_b))
+
+        return attributions.detach(), float(delta)
+
+    def explain_modality(
+        self,
+        patient_t: torch.Tensor,
+        blood_t: torch.Tensor,
+        ecg_t: torch.Tensor,
+        mask_t: torch.Tensor,
+        feature_names: List[str],
+        target: str = "patient",
+        baseline_t: Optional[torch.Tensor] = None,
+        top_k: int = 8,
+    ) -> Dict[str, Any]:
+        """Compute ranked Integrated Gradients attributions for `patient` or `blood` encoder."""
+        attrs, delta = self._compute_ig_tensor(
+            patient_t=patient_t,
+            blood_t=blood_t,
+            ecg_t=ecg_t,
+            mask_t=mask_t,
+            target=target,
+            baseline_t=baseline_t,
+        )
+        vec = attrs.cpu().numpy().reshape(-1)
+        items: List[Dict[str, Any]] = []
+        for idx, val in enumerate(vec):
+            val_f = float(val)
+            raw_name = feature_names[idx] if idx < len(feature_names) else f"{target}_{idx}"
+            clean = FRIENDLY_CLINICAL_NAMES.get(raw_name, raw_name.replace("_", " ").title())
+            items.append({
+                "feature": clean,
+                "raw_feature": raw_name,
+                "attribution": round(val_f, 5),
+                "contribution": round(abs(val_f), 5),
+                "direction": "increases_risk" if val_f > 0 else "decreases_risk",
+            })
+        items.sort(key=lambda d: d["contribution"], reverse=True)
+        return {
+            "target_modality": target,
+            "method": "integrated_gradients_pytorch",
+            "n_steps": self.n_steps,
+            "completeness_delta": round(delta, 5),
+            "top_features": items[:top_k],
+        }
+
+    def explain_cohort_global(
+        self,
+        patient_mat: torch.Tensor,
+        blood_mat: torch.Tensor,
+        ecg_mat: torch.Tensor,
+        mask_mat: torch.Tensor,
+        feature_names: List[str],
+        target: str = "patient",
+        max_samples: int = 128,
+        top_k: int = 10,
+    ) -> Dict[str, Any]:
+        """Aggregate mean |IG| across a cohort batch for global ADME encoder attribution."""
+        n = min(int(patient_mat.size(0)), int(max_samples))
+        p_sub = patient_mat[:n]
+        b_sub = blood_mat[:n]
+        e_sub = ecg_mat[:n]
+        m_sub = mask_mat[:n]
+        attrs, delta = self._compute_ig_tensor(p_sub, b_sub, e_sub, m_sub, target=target)
+        mean_abs = attrs.abs().mean(dim=0).cpu().numpy().reshape(-1)
+        mean_signed = attrs.mean(dim=0).cpu().numpy().reshape(-1)
+
+        items: List[Dict[str, Any]] = []
+        for idx, mag in enumerate(mean_abs):
+            raw_name = feature_names[idx] if idx < len(feature_names) else f"{target}_{idx}"
+            clean = FRIENDLY_CLINICAL_NAMES.get(raw_name, raw_name.replace("_", " ").title())
+            items.append({
+                "feature": clean,
+                "raw_feature": raw_name,
+                "mean_abs_ig": round(float(mag), 5),
+                "mean_signed_ig": round(float(mean_signed[idx]), 5),
+            })
+        items.sort(key=lambda d: d["mean_abs_ig"], reverse=True)
+        return {
+            "target_modality": target,
+            "n_samples": n,
+            "mean_completeness_delta_per_sample": round(delta / max(n, 1), 5),
+            "top_features": items[:top_k],
+        }
+

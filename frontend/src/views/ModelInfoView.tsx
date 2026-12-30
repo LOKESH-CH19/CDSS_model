@@ -14,6 +14,8 @@ import {
   BarChart,
   CartesianGrid,
   Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -66,7 +68,35 @@ export const ModelInfoView: React.FC = () => {
     ablation_results,
     baseline_metrics,
     data_mode,
+    real_cohort_benchmarks,
   } = info;
+
+  const ptbxl = real_cohort_benchmarks?.ptbxl_2modality;
+  const ptbxlLD = real_cohort_benchmarks?.ptbxl_lead_dropout;
+  const ptbxlFull = real_cohort_benchmarks?.ptbxl_full;
+  const uciMC = real_cohort_benchmarks?.uci_multicohort;
+
+  const fusionLabels: Record<string, string> = {
+    adaptive: 'Adaptive Attention',
+    quality_gated: 'Quality-Gated / Entropy',
+    uniform: 'Uniform Average',
+    concat: 'Zero-Fill Concat',
+    xgboost_baseline: 'XGBoost Baseline',
+    logreg_baseline: 'Logistic Regression',
+  };
+
+  const ptbxlChartData = ptbxl?.summary
+    ? [
+        {
+          name: 'Meta Only',
+          AUROC: Number(((ptbxl.summary.adaptive?.['Metadata only']?.auroc?.mean ?? 0) * 100).toFixed(1)),
+        },
+        ...['adaptive', 'uniform', 'concat', 'quality_gated'].map((ft) => ({
+          name: fusionLabels[ft]?.replace(' / Entropy', '') || ft,
+          AUROC: Number(((ptbxl.summary[ft]?.['Metadata + 12-Lead ECG']?.auroc?.mean ?? 0) * 100).toFixed(1)),
+        })),
+      ]
+    : [];
 
   const matrixChartData = (evaluation_matrix || []).map((row: any) => ({
     name: row.combination,
@@ -445,6 +475,233 @@ export const ModelInfoView: React.FC = () => {
           ))}
         </div>
       </section>
+
+      {/* Real-Data Research Benchmarks (Path A + Path B) */}
+      {(ptbxl || uciMC) && (
+        <section className="card card--accent-emerald stack-md">
+          <div className="section-header">
+            <div>
+              <div className="eyebrow-row" style={{ marginBottom: 4 }}>
+                <span className="badge badge-emerald badge--xs">Zero Synthetic Data</span>
+                <span className="eyebrow-note mono">ADME V2 &middot; ECGEncoderV2 (12-Lead GroupNorm)</span>
+              </div>
+              <h2 className="section-title">
+                <ShieldCheck size={18} style={{ color: 'var(--accent-emerald)' }} />
+                Real-Data Research Benchmarks (PhysioNet PTB-XL &amp; UCI 4-Cohort)
+              </h2>
+              <p className="section-desc">
+                Isolated research evaluations stored under <span className="mono">models/research/</span> without altering the live demo checkpoint.
+              </p>
+            </div>
+          </div>
+
+          {/* Full-Scale Clinical PTB-XL (with Train vs Val Learning Curve) */}
+          {ptbxlFull?.summary && (
+            <div className="stack-md">
+              <div className="row-between">
+                <h3 className="section-title" style={{ fontSize: '0.98rem' }}>
+                  Full-Scale PTB-XL v1.0.3 (N = {ptbxlFull.n_total?.toLocaleString()} Real ECGs, Test Fold 10 n = {ptbxlFull.n_test?.toLocaleString()})
+                </h3>
+                <span className="badge badge-emerald badge--xs">Clinical-Scale Cohort</span>
+              </div>
+              <div className="grid grid-cols-4" style={{ gap: 12 }}>
+                <div className="subcard">
+                  <div className="kpi-label">Meta + 12-Lead AUROC</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-emerald)' }}>
+                    {ptbxlFull.summary.adaptive?.['Metadata + 12-Lead ECG']?.auroc?.mean?.toFixed(4)}
+                  </div>
+                  <div className="kpi-meta mono">
+                    CI [{ptbxlFull.adaptive_fold10_seed0_ci95?.auroc_ci95?.[0]?.toFixed(3)}, {ptbxlFull.adaptive_fold10_seed0_ci95?.auroc_ci95?.[1]?.toFixed(3)}]
+                  </div>
+                </div>
+                <div className="subcard">
+                  <div className="kpi-label">Train &minus; Val Gap</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-sky)' }}>
+                    {ptbxlFull.fit_diagnostic?.final_train_minus_val_auroc_gap >= 0 ? '+' : ''}
+                    {ptbxlFull.fit_diagnostic?.final_train_minus_val_auroc_gap?.toFixed(4)}
+                  </div>
+                  <div className="kpi-meta">Best epoch {ptbxlFull.fit_diagnostic?.best_val_epoch}/{ptbxlFull.epochs}</div>
+                </div>
+                <div className="subcard">
+                  <div className="kpi-label">1-Lead Fallback AUROC</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-amber)' }}>
+                    {ptbxlFull.lead1_vs_lead12_fallback?.auroc_1lead?.toFixed(4)}
+                  </div>
+                  <div className="kpi-meta">ECE {ptbxlFull.lead1_vs_lead12_fallback?.ece_1lead?.toFixed(4)}</div>
+                </div>
+                <div className="subcard">
+                  <div className="kpi-label">Conformal Coverage</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-violet)' }}>
+                    {((ptbxlFull.conformal_alpha_0_10?.empirical_coverage?.mean ?? 0) * 100).toFixed(1)}%
+                  </div>
+                  <div className="kpi-meta">
+                    {((ptbxlFull.conformal_alpha_0_10?.uncertain_rate?.mean ?? 0) * 100).toFixed(1)}% uncertain
+                  </div>
+                </div>
+              </div>
+
+              {ptbxlFull.learning_curves_adaptive_seed0?.length > 0 && (
+                <div className="subcard stack-sm">
+                  <div className="kpi-label">Underfit / Overfit Check — Train vs. Validation AUROC Curve</div>
+                  <div className="chart-box chart-box--bar" style={{ height: 220 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={ptbxlFull.learning_curves_adaptive_seed0} margin={{ top: 8, right: 20, left: 0, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.08)" />
+                        <XAxis dataKey="epoch" stroke="#94a3b8" fontSize={11} />
+                        <YAxis domain={[0.6, 1.0]} stroke="#64748b" fontSize={11} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: '#0f1729',
+                            borderColor: 'rgba(148,163,184,0.25)',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                          }}
+                        />
+                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        <Line type="monotone" dataKey="train_auroc" name="Train AUROC" stroke="#38bdf8" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="val_auroc_pe" name="Val AUROC (Fold 9)" stroke="#34d399" strokeWidth={2} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* PTB-XL Real 2-Modality */}
+          {ptbxl?.summary && (
+            <div className="stack-md">
+              <div className="grid grid-cols-4" style={{ gap: 12 }}>
+                <div className="subcard">
+                  <div className="kpi-label">PTB-XL Real ECGs</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-sky)' }}>
+                    {ptbxl.n_total}
+                  </div>
+                  <div className="kpi-meta">Patient-disjoint fold 10</div>
+                </div>
+                <div className="subcard">
+                  <div className="kpi-label">Adaptive Meta + ECG</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-emerald)' }}>
+                    {ptbxl.summary.adaptive?.['Metadata + 12-Lead ECG']?.auroc?.mean?.toFixed(4)}
+                  </div>
+                  <div className="kpi-meta">Attn 0.22 Meta / 0.78 ECG</div>
+                </div>
+                <div className="subcard">
+                  <div className="kpi-label">Conformal Coverage</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-violet)' }}>
+                    {((ptbxl.conformal_alpha_0_10?.empirical_coverage?.mean ?? 0) * 100).toFixed(1)}%
+                  </div>
+                  <div className="kpi-meta">
+                    {((ptbxl.conformal_alpha_0_10?.uncertain_rate?.mean ?? 0) * 100).toFixed(1)}% uncertain
+                  </div>
+                </div>
+                <div className="subcard">
+                  <div className="kpi-label">1-Lead Fallback (LD)</div>
+                  <div className="kpi-value" style={{ fontSize: '1.3rem', color: 'var(--accent-amber)' }}>
+                    {ptbxlLD?.lead1_vs_lead12_fallback?.auroc_1lead_fallback?.toFixed(4) ?? '—'}
+                  </div>
+                  <div className="kpi-meta">
+                    Up from {ptbxl.lead1_vs_lead12_fallback?.auroc_1lead_fallback?.toFixed(4)} w/o LD
+                  </div>
+                </div>
+              </div>
+
+              {ptbxlChartData.length > 0 && (
+                <div className="chart-box chart-box--bar" style={{ height: 220 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={ptbxlChartData} margin={{ top: 8, right: 20, left: 0, bottom: 4 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.08)" />
+                      <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} />
+                      <YAxis domain={[60, 100]} unit="%" stroke="#64748b" fontSize={11} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#0f1729',
+                          borderColor: 'rgba(148,163,184,0.25)',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Bar dataKey="AUROC" fill="#34d399" radius={[6, 6, 0, 0]} maxBarSize={48} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+
+              {ptbxlLD?.ecg_12lead_importance?.ranked_leads && (
+                <div className="subcard stack-sm" style={{ gap: 8 }}>
+                  <div className="kpi-label">12-Lead ECG Attribution Share (Lead-Dropout Model)</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {ptbxlLD.ecg_12lead_importance.ranked_leads.slice(0, 8).map((item: any) => (
+                      <span key={item.lead} className="badge badge-slate badge--xs mono">
+                        {item.lead}: {(item.share * 100).toFixed(1)}%
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* UCI 4-Cohort Multi-Hospital */}
+          {uciMC?.cv_summary && (
+            <div className="stack-sm" style={{ gap: 10 }}>
+              <div className="row-between">
+                <h3 className="section-title" style={{ fontSize: '0.98rem' }}>
+                  UCI 4-Cohort Multi-Hospital (N = {uciMC.dataset_summary?.n_patients ?? 920}, 5 Seeds &times; 5 Folds)
+                </h3>
+                <span className="badge badge-sky badge--xs">Cross-Hospital Validated</span>
+              </div>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Model / Fusion</th>
+                      <th className="col-right">AUROC</th>
+                      <th className="col-right">F1</th>
+                      <th className="col-right">Brier</th>
+                      <th className="col-right">ECE</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {['adaptive', 'quality_gated', 'uniform', 'concat', 'xgboost_baseline', 'logreg_baseline'].map((k) => {
+                      const row = uciMC.cv_summary[k];
+                      if (!row) return null;
+                      return (
+                        <tr key={k}>
+                          <td className="cell-primary">{fusionLabels[k] || k}</td>
+                          <td className="col-right mono" style={{ color: 'var(--accent-emerald)', fontWeight: 700, fontSize: '0.78rem' }}>
+                            {row.auroc.mean.toFixed(4)} &plusmn; {row.auroc.std.toFixed(4)}
+                          </td>
+                          <td className="col-right mono" style={{ fontSize: '0.78rem' }}>
+                            {row.f1.mean.toFixed(4)} &plusmn; {row.f1.std.toFixed(4)}
+                          </td>
+                          <td className="col-right mono" style={{ fontSize: '0.78rem' }}>
+                            {row.brier.mean.toFixed(4)} &plusmn; {row.brier.std.toFixed(4)}
+                          </td>
+                          <td className="col-right mono" style={{ color: 'var(--accent-violet)', fontSize: '0.78rem' }}>
+                            {row.ece.mean.toFixed(4)} &plusmn; {row.ece.std.toFixed(4)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {uciMC.external_validation_ch_to_sv && (
+                <div className="subcard" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <strong style={{ color: 'var(--text-primary)' }}>External Validation (Cleveland+Hungarian &rarr; Switzerland+VA, n={uciMC.external_validation_ch_to_sv.n_test}):</strong>{' '}
+                  ADME V2 Adaptive <span className="mono">AUROC {uciMC.external_validation_ch_to_sv.adme_v2_adaptive.auroc.toFixed(4)}</span>,{' '}
+                  <span className="mono">F1 {uciMC.external_validation_ch_to_sv.adme_v2_adaptive.f1.toFixed(4)}</span>,{' '}
+                  <span className="mono">ECE {uciMC.external_validation_ch_to_sv.adme_v2_adaptive.ece.toFixed(4)}</span>{' '}
+                  vs. XGBoost <span className="mono">ECE {uciMC.external_validation_ch_to_sv.xgboost_baseline.ece.toFixed(4)}</span>.{' '}
+                  Split Conformal coverage: <span className="mono">{((uciMC.conformal_prediction_alpha_0_10?.empirical_coverage?.mean ?? 0) * 100).toFixed(1)}%</span>.
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

@@ -1,0 +1,844 @@
+{
+  "data_mode": "uci_multicohort_real_tabular",
+  "dataset_summary": {
+    "data_mode": "uci_multicohort_real_tabular",
+    "n_patients": 920,
+    "n_positive": 509,
+    "prevalence": 0.5533,
+    "available_modalities": [
+      "patient"
+    ],
+    "natural_mask_counts": {
+      "1,0,0": 920
+    },
+    "cohort_counts": {
+      "cleveland": 303,
+      "hungarian": 294,
+      "va": 200,
+      "switzerland": 123
+    },
+    "has_ecg_array": false,
+    "ecg_shape": null,
+    "missing_pct_by_col": {
+      "age": 0.0,
+      "trestbps": 6.52,
+      "chol": 21.96,
+      "thalach": 5.98,
+      "oldpeak": 6.74,
+      "sex": 0.0,
+      "cp": 0.0,
+      "fbs": 9.78,
+      "restecg": 0.22,
+      "exang": 5.98,
+      "slope": 33.59,
+      "ca": 66.41,
+      "thal": 52.83
+    },
+    "avg_missing_pct_by_cohort": {
+      "cleveland": 0.15,
+      "hungarian": 20.46,
+      "switzerland": 24.77,
+      "va": 28.77
+    },
+    "caveat": "100% real patient records across 4 hospitals (Cleveland, Hungarian, Switzerland, VA Long Beach). No synthetic blood/ECG modalities generated."
+  },
+  "natural_workup_view_b_available": 835,
+  "natural_workup_view_b_pct": 90.76,
+  "cv_config": {
+    "seeds": [
+      42,
+      101,
+      202,
+      303,
+      404
+    ],
+    "n_folds": 5,
+    "epochs": 45,
+    "total_runs_per_model": 25
+  },
+  "cv_summary": {
+    "adaptive": {
+      "auroc": {
+        "mean": 0.8848,
+        "std": 0.0244
+      },
+      "auprc": {
+        "mean": 0.8901,
+        "std": 0.0283
+      },
+      "sensitivity": {
+        "mean": 0.829,
+        "std": 0.0589
+      },
+      "specificity": {
+        "mean": 0.7926,
+        "std": 0.0573
+      },
+      "f1": {
+        "mean": 0.8298,
+        "std": 0.0304
+      },
+      "brier": {
+        "mean": 0.1375,
+        "std": 0.0184
+      },
+      "ece": {
+        "mean": 0.0738,
+        "std": 0.0164
+      },
+      "threshold": {
+        "mean": 0.5263,
+        "std": 0.0926
+      }
+    },
+    "quality_gated": {
+      "auroc": {
+        "mean": 0.8828,
+        "std": 0.0268
+      },
+      "auprc": {
+        "mean": 0.8822,
+        "std": 0.0379
+      },
+      "sensitivity": {
+        "mean": 0.8349,
+        "std": 0.0574
+      },
+      "specificity": {
+        "mean": 0.7897,
+        "std": 0.0547
+      },
+      "f1": {
+        "mean": 0.8323,
+        "std": 0.0322
+      },
+      "brier": {
+        "mean": 0.1367,
+        "std": 0.019
+      },
+      "ece": {
+        "mean": 0.0681,
+        "std": 0.0189
+      },
+      "threshold": {
+        "mean": 0.5151,
+        "std": 0.09
+      }
+    },
+    "uniform": {
+      "auroc": {
+        "mean": 0.8867,
+        "std": 0.0235
+      },
+      "auprc": {
+        "mean": 0.89,
+        "std": 0.0282
+      },
+      "sensitivity": {
+        "mean": 0.8314,
+        "std": 0.0523
+      },
+      "specificity": {
+        "mean": 0.8034,
+        "std": 0.0431
+      },
+      "f1": {
+        "mean": 0.8349,
+        "std": 0.0306
+      },
+      "brier": {
+        "mean": 0.1354,
+        "std": 0.0166
+      },
+      "ece": {
+        "mean": 0.0701,
+        "std": 0.0207
+      },
+      "threshold": {
+        "mean": 0.5019,
+        "std": 0.0776
+      }
+    },
+    "concat": {
+      "auroc": {
+        "mean": 0.8841,
+        "std": 0.0262
+      },
+      "auprc": {
+        "mean": 0.8833,
+        "std": 0.0315
+      },
+      "sensitivity": {
+        "mean": 0.8369,
+        "std": 0.0611
+      },
+      "specificity": {
+        "mean": 0.7942,
+        "std": 0.0521
+      },
+      "f1": {
+        "mean": 0.8348,
+        "std": 0.0314
+      },
+      "brier": {
+        "mean": 0.1377,
+        "std": 0.0183
+      },
+      "ece": {
+        "mean": 0.0715,
+        "std": 0.0161
+      },
+      "threshold": {
+        "mean": 0.541,
+        "std": 0.0758
+      }
+    },
+    "xgboost_baseline": {
+      "auroc": {
+        "mean": 0.8857,
+        "std": 0.0214
+      },
+      "auprc": {
+        "mean": 0.8904,
+        "std": 0.0243
+      },
+      "sensitivity": {
+        "mean": 0.8157,
+        "std": 0.0624
+      },
+      "specificity": {
+        "mean": 0.8039,
+        "std": 0.0547
+      },
+      "f1": {
+        "mean": 0.8255,
+        "std": 0.0289
+      },
+      "brier": {
+        "mean": 0.1345,
+        "std": 0.015
+      },
+      "ece": {
+        "mean": 0.0678,
+        "std": 0.0174
+      },
+      "threshold": {
+        "mean": 0.4896,
+        "std": 0.069
+      }
+    },
+    "logreg_baseline": {
+      "auroc": {
+        "mean": 0.9005,
+        "std": 0.0197
+      },
+      "auprc": {
+        "mean": 0.9077,
+        "std": 0.024
+      },
+      "sensitivity": {
+        "mean": 0.8188,
+        "std": 0.0612
+      },
+      "specificity": {
+        "mean": 0.819,
+        "std": 0.0551
+      },
+      "f1": {
+        "mean": 0.8326,
+        "std": 0.0288
+      },
+      "brier": {
+        "mean": 0.1254,
+        "std": 0.0144
+      },
+      "ece": {
+        "mean": 0.0601,
+        "std": 0.0146
+      },
+      "threshold": {
+        "mean": 0.5064,
+        "std": 0.0817
+      }
+    }
+  },
+  "threshold_stability": {
+    "adaptive": {
+      "stable_thr_std": 0.0926,
+      "stable_thr_range": [
+        0.3587,
+        0.6618
+      ],
+      "naive_thr_std": 0.1134,
+      "naive_thr_range": [
+        0.3082,
+        0.693
+      ]
+    },
+    "quality_gated": {
+      "stable_thr_std": 0.09,
+      "stable_thr_range": [
+        0.3398,
+        0.6537
+      ],
+      "naive_thr_std": 0.1197,
+      "naive_thr_range": [
+        0.311,
+        0.6949
+      ]
+    },
+    "uniform": {
+      "stable_thr_std": 0.0776,
+      "stable_thr_range": [
+        0.3349,
+        0.6325
+      ],
+      "naive_thr_std": 0.1038,
+      "naive_thr_range": [
+        0.3058,
+        0.6886
+      ]
+    },
+    "concat": {
+      "stable_thr_std": 0.0758,
+      "stable_thr_range": [
+        0.3803,
+        0.6549
+      ],
+      "naive_thr_std": 0.1077,
+      "naive_thr_range": [
+        0.3177,
+        0.6886
+      ]
+    }
+  },
+  "calibration_comparison": {
+    "temperature": {
+      "auroc": {
+        "mean": 0.8848,
+        "std": 0.0244
+      },
+      "brier": {
+        "mean": 0.1375,
+        "std": 0.0184
+      },
+      "ece": {
+        "mean": 0.0738,
+        "std": 0.0164
+      },
+      "f1": {
+        "mean": 0.8298,
+        "std": 0.0304
+      }
+    },
+    "isotonic": {
+      "auroc": {
+        "mean": 0.8757,
+        "std": 0.0247
+      },
+      "brier": {
+        "mean": 0.1383,
+        "std": 0.0182
+      },
+      "ece": {
+        "mean": 0.0662,
+        "std": 0.0219
+      },
+      "f1": {
+        "mean": 0.8248,
+        "std": 0.0347
+      }
+    },
+    "platt": {
+      "auroc": {
+        "mean": 0.8848,
+        "std": 0.0244
+      },
+      "brier": {
+        "mean": 0.1369,
+        "std": 0.0181
+      },
+      "ece": {
+        "mean": 0.072,
+        "std": 0.0186
+      },
+      "f1": {
+        "mean": 0.8302,
+        "std": 0.0307
+      }
+    }
+  },
+  "conformal_prediction_alpha_0_10": {
+    "empirical_coverage": {
+      "mean": 0.9159,
+      "std": 0.023
+    },
+    "uncertain_rate": {
+      "mean": 0.2804,
+      "std": 0.0964
+    },
+    "singleton_accuracy": {
+      "mean": 0.8832,
+      "std": 0.0272
+    },
+    "mean_set_size": {
+      "mean": 1.2804,
+      "std": 0.0964
+    }
+  },
+  "uncertainty_comparison": {
+    "mc_ensemble_certainty_correctness_corr_mean": 0.3242,
+    "mc_ensemble_certainty_correctness_corr_std": 0.0712,
+    "legacy_entropy_conf_correctness_corr_mean": 0.3258,
+    "legacy_entropy_conf_correctness_corr_std": 0.0774
+  },
+  "subgroup_fairness_oof_n920": {
+    "threshold": 0.4425,
+    "by_sex": {
+      "Female": {
+        "n": 194,
+        "n_pos": 50,
+        "prevalence": 0.2577,
+        "pos_pred_rate": 0.2732,
+        "auroc": 0.8808,
+        "auprc": 0.7424,
+        "sensitivity": 0.72,
+        "specificity": 0.8819,
+        "f1": 0.699,
+        "brier": 0.1082,
+        "ece": 0.0832
+      },
+      "Male": {
+        "n": 726,
+        "n_pos": 459,
+        "prevalence": 0.6322,
+        "pos_pred_rate": 0.6612,
+        "auroc": 0.8522,
+        "auprc": 0.8705,
+        "sensitivity": 0.8693,
+        "specificity": 0.6966,
+        "f1": 0.8498,
+        "brier": 0.1466,
+        "ece": 0.0643
+      }
+    },
+    "by_age": {
+      "<50": {
+        "n": 292,
+        "n_pos": 111,
+        "prevalence": 0.3801,
+        "pos_pred_rate": 0.3322,
+        "auroc": 0.8967,
+        "auprc": 0.8055,
+        "sensitivity": 0.7297,
+        "specificity": 0.9116,
+        "f1": 0.7788,
+        "brier": 0.1254,
+        "ece": 0.0811
+      },
+      "50-64": {
+        "n": 525,
+        "n_pos": 326,
+        "prevalence": 0.621,
+        "pos_pred_rate": 0.6724,
+        "auroc": 0.8479,
+        "auprc": 0.868,
+        "sensitivity": 0.8773,
+        "specificity": 0.6633,
+        "f1": 0.8424,
+        "brier": 0.1485,
+        "ece": 0.0534
+      },
+      ">=65": {
+        "n": 103,
+        "n_pos": 72,
+        "prevalence": 0.699,
+        "pos_pred_rate": 0.8058,
+        "auroc": 0.8723,
+        "auprc": 0.8929,
+        "sensitivity": 0.9444,
+        "specificity": 0.5161,
+        "f1": 0.8774,
+        "brier": 0.1246,
+        "ece": 0.1162
+      }
+    },
+    "gaps": {
+      "sex_auroc_gap": 0.0286,
+      "sex_sensitivity_gap": 0.1493,
+      "sex_specificity_gap": 0.1853,
+      "sex_ece_gap": 0.0189,
+      "age_auroc_gap": 0.0488,
+      "age_sensitivity_gap": 0.2147,
+      "age_specificity_gap": 0.3955,
+      "age_ece_gap": 0.0628,
+      "cohort_auroc_gap": 0.189,
+      "cohort_ece_gap": 0.0434
+    },
+    "by_cohort": {
+      "cleveland": {
+        "n": 303,
+        "n_pos": 139,
+        "prevalence": 0.4587,
+        "pos_pred_rate": 0.4521,
+        "auroc": 0.8879,
+        "auprc": 0.8521,
+        "sensitivity": 0.777,
+        "specificity": 0.8232,
+        "f1": 0.7826,
+        "brier": 0.1393,
+        "ece": 0.0683
+      },
+      "hungarian": {
+        "n": 294,
+        "n_pos": 106,
+        "prevalence": 0.3605,
+        "pos_pred_rate": 0.3707,
+        "auroc": 0.8713,
+        "auprc": 0.7578,
+        "sensitivity": 0.7547,
+        "specificity": 0.8457,
+        "f1": 0.7442,
+        "brier": 0.1401,
+        "ece": 0.0797
+      },
+      "switzerland": {
+        "n": 123,
+        "n_pos": 115,
+        "prevalence": 0.935,
+        "pos_pred_rate": 0.9593,
+        "auroc": 0.6989,
+        "auprc": 0.9599,
+        "sensitivity": 0.9739,
+        "specificity": 0.25,
+        "f1": 0.9614,
+        "brier": 0.0659,
+        "ece": 0.1117
+      },
+      "va": {
+        "n": 200,
+        "n_pos": 149,
+        "prevalence": 0.745,
+        "pos_pred_rate": 0.845,
+        "auroc": 0.7008,
+        "auprc": 0.8274,
+        "sensitivity": 0.906,
+        "specificity": 0.3333,
+        "f1": 0.8491,
+        "brier": 0.1796,
+        "ece": 0.0848
+      }
+    }
+  },
+  "external_validation_ch_to_sv": {
+    "train_cohorts": [
+      "cleveland",
+      "hungarian"
+    ],
+    "test_cohorts": [
+      "switzerland",
+      "va"
+    ],
+    "n_train": 477,
+    "n_val": 120,
+    "n_test": 323,
+    "adme_v2_adaptive": {
+      "auroc": 0.7074,
+      "auprc": 0.9056,
+      "sensitivity": 0.7348,
+      "specificity": 0.5593,
+      "f1": 0.8017,
+      "brier": 0.197,
+      "ece": 0.1887,
+      "threshold": 0.5582
+    },
+    "xgboost_baseline": {
+      "auroc": 0.7173,
+      "auprc": 0.9037,
+      "sensitivity": 0.7045,
+      "specificity": 0.5932,
+      "f1": 0.7848,
+      "brier": 0.224,
+      "ece": 0.2537,
+      "threshold": 0.421
+    },
+    "subgroup_fairness": {
+      "threshold": 0.5582,
+      "by_sex": {
+        "Female": {
+          "n": 16,
+          "n_pos": 13,
+          "prevalence": 0.8125,
+          "pos_pred_rate": 0.3125,
+          "auroc": 0.6154,
+          "auprc": 0.8913,
+          "sensitivity": 0.3077,
+          "specificity": 0.6667,
+          "f1": 0.4444,
+          "brier": 0.3822,
+          "ece": 0.4698
+        },
+        "Male": {
+          "n": 307,
+          "n_pos": 251,
+          "prevalence": 0.8176,
+          "pos_pred_rate": 0.7003,
+          "auroc": 0.7144,
+          "auprc": 0.9069,
+          "sensitivity": 0.757,
+          "specificity": 0.5536,
+          "f1": 0.8155,
+          "brier": 0.1874,
+          "ece": 0.1767
+        }
+      },
+      "by_age": {
+        "<50": {
+          "n": 44,
+          "n_pos": 33,
+          "prevalence": 0.75,
+          "pos_pred_rate": 0.4545,
+          "auroc": 0.6997,
+          "auprc": 0.8481,
+          "sensitivity": 0.5152,
+          "specificity": 0.7273,
+          "f1": 0.6415,
+          "brier": 0.2746,
+          "ece": 0.2921
+        },
+        "50-64": {
+          "n": 221,
+          "n_pos": 183,
+          "prevalence": 0.8281,
+          "pos_pred_rate": 0.7149,
+          "auroc": 0.7068,
+          "auprc": 0.9148,
+          "sensitivity": 0.7541,
+          "specificity": 0.4737,
+          "f1": 0.8094,
+          "brier": 0.1879,
+          "ece": 0.1783
+        },
+        ">=65": {
+          "n": 58,
+          "n_pos": 48,
+          "prevalence": 0.8276,
+          "pos_pred_rate": 0.7241,
+          "auroc": 0.7,
+          "auprc": 0.904,
+          "sensitivity": 0.8125,
+          "specificity": 0.7,
+          "f1": 0.8667,
+          "brier": 0.1729,
+          "ece": 0.2107
+        }
+      },
+      "gaps": {
+        "sex_auroc_gap": 0.099,
+        "sex_sensitivity_gap": 0.4493,
+        "sex_specificity_gap": 0.1131,
+        "sex_ece_gap": 0.2931,
+        "age_auroc_gap": 0.0071,
+        "age_sensitivity_gap": 0.2973,
+        "age_specificity_gap": 0.2536,
+        "age_ece_gap": 0.1138,
+        "cohort_auroc_gap": 0.0098,
+        "cohort_ece_gap": 0.2037
+      },
+      "by_cohort": {
+        "switzerland": {
+          "n": 123,
+          "n_pos": 115,
+          "prevalence": 0.935,
+          "pos_pred_rate": 0.6341,
+          "auroc": 0.7207,
+          "auprc": 0.9731,
+          "sensitivity": 0.6522,
+          "specificity": 0.625,
+          "f1": 0.7772,
+          "brier": 0.2127,
+          "ece": 0.322
+        },
+        "va": {
+          "n": 200,
+          "n_pos": 149,
+          "prevalence": 0.745,
+          "pos_pred_rate": 0.71,
+          "auroc": 0.7305,
+          "auprc": 0.8773,
+          "sensitivity": 0.7987,
+          "specificity": 0.549,
+          "f1": 0.8179,
+          "brier": 0.1874,
+          "ece": 0.1183
+        }
+      }
+    }
+  },
+  "leave_one_hospital_out": {
+    "cleveland": {
+      "n_test": 303,
+      "prevalence": 0.4587,
+      "workup_view_b_avail_pct": 100.0,
+      "auroc": 0.8382,
+      "auprc": 0.7999,
+      "sensitivity": 0.7626,
+      "specificity": 0.7439,
+      "f1": 0.7387,
+      "brier": 0.1676,
+      "ece": 0.0608,
+      "threshold": 0.3735
+    },
+    "hungarian": {
+      "n_test": 294,
+      "prevalence": 0.3605,
+      "workup_view_b_avail_pct": 94.2,
+      "auroc": 0.8802,
+      "auprc": 0.7887,
+      "sensitivity": 0.6792,
+      "specificity": 0.883,
+      "f1": 0.72,
+      "brier": 0.136,
+      "ece": 0.0683,
+      "threshold": 0.4584
+    },
+    "switzerland": {
+      "n_test": 123,
+      "prevalence": 0.935,
+      "workup_view_b_avail_pct": 94.3,
+      "auroc": 0.6728,
+      "auprc": 0.9633,
+      "sensitivity": 0.6261,
+      "specificity": 0.625,
+      "f1": 0.7579,
+      "brier": 0.1986,
+      "ece": 0.2882,
+      "threshold": 0.6021
+    },
+    "va": {
+      "n_test": 200,
+      "prevalence": 0.745,
+      "workup_view_b_avail_pct": 69.5,
+      "auroc": 0.734,
+      "auprc": 0.8752,
+      "sensitivity": 0.7517,
+      "specificity": 0.6275,
+      "f1": 0.8,
+      "brier": 0.1952,
+      "ece": 0.118,
+      "threshold": 0.5723
+    }
+  },
+  "integrated_gradients_adme_v2": {
+    "view_a_intake": {
+      "target_modality": "patient",
+      "n_samples": 64,
+      "mean_completeness_delta_per_sample": 0.00046,
+      "top_features": [
+        {
+          "feature": "Male Sex",
+          "raw_feature": "sex_1",
+          "mean_abs_ig": 1.53054,
+          "mean_signed_ig": 1.53054
+        },
+        {
+          "feature": "Exercise Induced Angina",
+          "raw_feature": "exang_1",
+          "mean_abs_ig": 0.73857,
+          "mean_signed_ig": 0.73857
+        },
+        {
+          "feature": "Asymptomatic Chest Pain",
+          "raw_feature": "cp_4",
+          "mean_abs_ig": 0.66078,
+          "mean_signed_ig": 0.66025
+        },
+        {
+          "feature": "Fbs Missing",
+          "raw_feature": "fbs_missing",
+          "mean_abs_ig": 0.43767,
+          "mean_signed_ig": -0.43448
+        },
+        {
+          "feature": "Resting Blood Pressure",
+          "raw_feature": "trestbps",
+          "mean_abs_ig": 0.22264,
+          "mean_signed_ig": 0.01433
+        },
+        {
+          "feature": "Age",
+          "raw_feature": "age",
+          "mean_abs_ig": 0.21267,
+          "mean_signed_ig": -0.06477
+        },
+        {
+          "feature": "Non-anginal Pain",
+          "raw_feature": "cp_3",
+          "mean_abs_ig": 0.05847,
+          "mean_signed_ig": -0.05154
+        },
+        {
+          "feature": "Fasting Blood Sugar > 120",
+          "raw_feature": "fbs_1",
+          "mean_abs_ig": 0.01599,
+          "mean_signed_ig": 0.01037
+        }
+      ]
+    },
+    "view_b_workup": {
+      "target_modality": "blood",
+      "n_samples": 64,
+      "mean_completeness_delta_per_sample": 0.00415,
+      "top_features": [
+        {
+          "feature": "Max Heart Rate (Thalach)",
+          "raw_feature": "thalach",
+          "mean_abs_ig": 0.74113,
+          "mean_signed_ig": 0.64987
+        },
+        {
+          "feature": "Reversible Thalassemia Defect",
+          "raw_feature": "thal_7.0",
+          "mean_abs_ig": 0.63034,
+          "mean_signed_ig": 0.63034
+        },
+        {
+          "feature": "ST Depression (Oldpeak)",
+          "raw_feature": "oldpeak",
+          "mean_abs_ig": 0.50241,
+          "mean_signed_ig": 0.06796
+        },
+        {
+          "feature": "Ca Missing",
+          "raw_feature": "ca_missing",
+          "mean_abs_ig": 0.328,
+          "mean_signed_ig": 0.2876
+        },
+        {
+          "feature": "Thal Missing",
+          "raw_feature": "thal_missing",
+          "mean_abs_ig": 0.2938,
+          "mean_signed_ig": 0.2938
+        },
+        {
+          "feature": "Chol Missing",
+          "raw_feature": "chol_missing",
+          "mean_abs_ig": 0.23301,
+          "mean_signed_ig": -0.23301
+        },
+        {
+          "feature": "Flat ST Slope",
+          "raw_feature": "slope_2",
+          "mean_abs_ig": 0.21273,
+          "mean_signed_ig": -0.21072
+        },
+        {
+          "feature": "Fixed Thalassemia Defect",
+          "raw_feature": "thal_6.0",
+          "mean_abs_ig": 0.06712,
+          "mean_signed_ig": 0.06712
+        }
+      ]
+    }
+  }
+}

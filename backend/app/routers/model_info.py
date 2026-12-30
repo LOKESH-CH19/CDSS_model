@@ -9,6 +9,7 @@ from backend.app.core.config import settings
 
 router = APIRouter(tags=["Model Metadata & System"])
 METADATA_DIR = Path(settings.MODELS_DIR) / "metadata"
+RESEARCH_DIR = Path(settings.MODELS_DIR) / "research"
 
 
 @router.get("/health")
@@ -48,6 +49,21 @@ async def get_model_info():
     if cv_path.exists():
         cv_evaluation = json.loads(cv_path.read_text(encoding="utf-8"))
 
+    # Optional additive real-cohort research benchmarks (zero impact on legacy artifacts)
+    real_cohort_benchmarks = {}
+    uci_mc_path = RESEARCH_DIR / "uci_multicohort_results.json"
+    if uci_mc_path.exists():
+        real_cohort_benchmarks["uci_multicohort"] = json.loads(uci_mc_path.read_text(encoding="utf-8"))
+    ptbxl_path = RESEARCH_DIR / "ptbxl" / "ptbxl_2modality_results.json"
+    if ptbxl_path.exists():
+        real_cohort_benchmarks["ptbxl_2modality"] = json.loads(ptbxl_path.read_text(encoding="utf-8"))
+    ptbxl_ld_path = RESEARCH_DIR / "ptbxl" / "ptbxl_2modality_lead_dropout_results.json"
+    if ptbxl_ld_path.exists():
+        real_cohort_benchmarks["ptbxl_lead_dropout"] = json.loads(ptbxl_ld_path.read_text(encoding="utf-8"))
+    ptbxl_full_path = RESEARCH_DIR / "ptbxl_full" / "ptbxl_full_results.json"
+    if ptbxl_full_path.exists():
+        real_cohort_benchmarks["ptbxl_full"] = json.loads(ptbxl_full_path.read_text(encoding="utf-8"))
+
     return {
         "model_name": fusion_meta.get("model_name", "Adaptive Multimodal CDSS"),
         "version": fusion_meta.get("version", "fusion-v1.0"),
@@ -68,5 +84,6 @@ async def get_model_info():
         "evaluation_matrix": eval_matrix,
         "cv_evaluation": cv_evaluation,
         "ablation_results": ablation_results,
+        "real_cohort_benchmarks": real_cohort_benchmarks,
         "disclaimer": "Educational research prototype. Not approved for clinical diagnostics.",
     }

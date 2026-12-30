@@ -197,3 +197,22 @@ npm run dev
 
 - **De-identified Data:** This project uses public open-access benchmarks (UCI Cleveland) and synthetic fixtures. No Protected Health Information (PHI) is processed or committed.
 - **Educational Prototype:** This tool provides research decision support only. Clinical diagnostic and therapeutic decisions must always be made by a licensed healthcare professional.
+
+---
+
+## 8. Real-Data Research Benchmarks (Path A + Path B Upgrades)
+
+Alongside the live prototype backend (`models/artifacts/fusion_model.pt`), isolated research artifacts under `models/research/` address the synthetic-pairing limitation with **100% real patient data** and **6 engineering upgrades** (`ECGEncoderV2` 12-lead GroupNorm, real patient-linked loaders, 4-way fusion comparison, 5-head ensemble + MC-Dropout & Split Conformal uncertainty, pure-PyTorch Integrated Gradients, and subgroup fairness / external validation):
+
+- **Real 4-Cohort UCI Multi-Hospital (`N = 920`):** [docs/research_real_cohort_results.md](docs/research_real_cohort_results.md)
+  - 5 seeds × 5-fold CV, cross-hospital external validation (`Cleveland+Hungarian → Switzerland+VA`), Leave-One-Hospital-Out, subgroup fairness (`sex` & `age`), nested calibration, conformal coverage (`91.6%`), and Integrated Gradients.
+- **Real 2-Modality PTB-XL (`N = 1,485` real 12-lead ECGs + patient metadata, zero fake blood):** [docs/ptbxl_real_2modality_results.md](docs/ptbxl_real_2modality_results.md)
+  - Official patient-disjoint `strat_fold` split (1–8 train / 9 val / 10 test), `ECGEncoderV2` (`in_channels=12, GroupNorm`):
+    - **Metadata only:** `AUROC 0.7607 ± 0.0020`
+    - **Adaptive Attention (Meta + 12-Lead ECG):** **`AUROC 0.9753 ± 0.0068`** (learned `0.22 / 0.78` weighting — outperforming Uniform Avg `0.9679`, Zero-Fill Concat `0.9676`, and Quality-Gated `0.9664`), Split Conformal coverage **`93.0%`** (`4.3%` uncertain).
+    - **Lead-Dropout Ablation:** [docs/ptbxl_lead_dropout_results.md](docs/ptbxl_lead_dropout_results.md) — adding 25% 1-lead / 15% partial-lead dropout improved **1-lead wearable fallback AUROC from `0.7078` → `0.8872` (`+0.1794`)** and reduced **ECE from `0.4533` → `0.0890`**, while improving 12-lead calibration (`ECE 0.0555`).
+- **Full-Scale Clinical PTB-XL v1.0.3 (`N = 18,845` real 12-lead ECGs, `16,519` unique patients, 0 split overlap):** [docs/ptbxl_full_clinical_results.md](docs/ptbxl_full_clinical_results.md)
+  - Held-out Fold 10 (`n = 1,891`): **Adaptive Attention Meta + 12-Lead ECG `AUROC 0.9578 ± 0.0012` (95% CI `[0.9479, 0.9642]`)**, **`F1 0.8863 ± 0.0040`**, **`ECE 0.0185 ± 0.0031`** (best val epoch `23/25`, train−val AUROC gap `-0.0275`).
+  - **1-Lead wearable fallback:** **`AUROC 0.9105`**, **`ECE 0.0334`**; high-power subgroup fairness (`n = 475–965` per bracket, **ECE `< 0.043` in every sex & age group**); Split Conformal coverage **`89.6%`** (`1.7%` uncertain).
+- **Ready-to-Run 3-Modality MIMIC-IV + MIMIC-IV-ECG CLI:** `ml/train_mimic_3modality.py` (joins `subject_id`/`hadm_id` with natural missingness masks once PhysioNet credentialed files are placed locally).
+
