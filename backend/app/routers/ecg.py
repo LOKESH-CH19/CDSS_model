@@ -12,12 +12,14 @@ from backend.app.core.config import settings
 from backend.app.db import get_db
 from backend.app.models import ECGRecord, User, Visit
 from backend.app.routers.auth import get_current_user
+from backend.app.routers.patients import ensure_patient_access
 from backend.app.schemas import ECGUploadResponse
 from ml.pipelines.ecg_pipeline import generate_synthetic_ecg, load_ecg_from_bytes, preprocess_ecg
 
 router = APIRouter(prefix="/ecg", tags=["ECG Signal Processing"])
 UPLOAD_DIR = Path(settings.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 @router.post("/upload", response_model=ECGUploadResponse)
@@ -28,22 +30,28 @@ async def upload_ecg(
     current_user: User = Depends(get_current_user),
 ):
     res = await db.execute(
-        select(Visit).where(Visit.id == visit_id).options(selectinload(Visit.ecg_record))
+        select(Visit)
+        .where(Visit.id == visit_id)
+        .options(selectinload(Visit.ecg_record), selectinload(Visit.patient))
     )
     visit = res.scalar_one_or_none()
     if not visit:
         raise HTTPException(status_code=404, detail="Visit encounter not found.")
+    ensure_patient_access(visit.patient, current_user)
 
     contents = await file.read()
     if len(contents) == 0:
         raise HTTPException(status_code=400, detail="Uploaded ECG file is empty.")
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Uploaded ECG file exceeds 10 MB limit.")
 
-    # Save to disk
-    file_path = UPLOAD_DIR / f"ecg_{visit_id}_{file.filename}"
+    # Save to disk using sanitized filename
+    safe_name = Path(file.filename or "ecg.csv").name
+    file_path = UPLOAD_DIR / f"ecg_{visit_id}_{safe_name}"
     file_path.write_bytes(contents)
 
     try:
-        proc_signal, metadata = load_ecg_from_bytes(contents, file.filename)
+        proc_signal, metadata = load_ecg_from_bytes(contents, safe_name)
     except Exception as e:
         raise HTTPException(status_code=422, detail=f"Failed to process ECG signal: {str(e)}")
 
@@ -79,11 +87,14 @@ async def simulate_ecg(
 ):
     """1-Click demonstration generator: generates a realistic synthetic 10-second ECG waveform."""
     res = await db.execute(
-        select(Visit).where(Visit.id == visit_id).options(selectinload(Visit.ecg_record))
+        select(Visit)
+        .where(Visit.id == visit_id)
+        .options(selectinload(Visit.ecg_record), selectinload(Visit.patient))
     )
     visit = res.scalar_one_or_none()
     if not visit:
         raise HTTPException(status_code=404, detail="Visit encounter not found.")
+    ensure_patient_access(visit.patient, current_user)
 
     raw_ecg = generate_synthetic_ecg(duration_sec=10, sampling_rate=100)
     proc_signal, metadata = preprocess_ecg(raw_ecg)

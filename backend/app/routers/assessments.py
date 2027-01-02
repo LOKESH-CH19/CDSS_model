@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 from backend.app.db import get_db
 from backend.app.models import BloodReport, ECGRecord, Patient, PatientVitals, RiskPrediction, User, Visit
 from backend.app.routers.auth import get_current_user
+from backend.app.routers.patients import ensure_patient_access
 from backend.app.schemas import AssessmentCreateResponse, VitalsInput
 
 router = APIRouter(tags=["Assessments"])
@@ -25,6 +26,7 @@ async def record_vitals(
     patient = res_pat.scalar_one_or_none()
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found.")
+    ensure_patient_access(patient, current_user)
 
     # Find or create active visit
     res_vis = await db.execute(
@@ -98,6 +100,7 @@ async def get_assessment_detail(
     visit = result.scalar_one_or_none()
     if not visit:
         raise HTTPException(status_code=404, detail="Visit assessment not found.")
+    ensure_patient_access(visit.patient, current_user)
 
     vitals_dict = None
     if visit.vitals:

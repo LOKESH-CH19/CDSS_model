@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.4+-EE4C2C.svg)](https://pytorch.org/)
 [![React + Vite](https://img.shields.io/badge/React-19-61DAFB.svg)](https://vitejs.dev/)
-[![Tests](https://img.shields.io/badge/pytest-21%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/pytest-34%20passed-brightgreen.svg)]()
 
 > **Final-Year B.Tech Implementation Project**  
 > **Safety Boundary:** Educational research prototype only. It is not an FDA/CE-cleared medical device, clinical risk calculator, or autonomous diagnostic system.
@@ -45,7 +45,7 @@ Input Validation & Modality Router
                                                                                   │
                                                                     Cardiovascular Risk Head (32→16→1)
                                                                                   │
-                                                                    Temperature Scaling Calibration (T=1.12)
+                                                                    Per-Mask Temperature Scaling (T = 0.76–0.93)
                                                                                   │
                                                 ┌─────────────────────────────────┴─────────────────────────────────┐
                                                 ▼                                                                   ▼
@@ -59,17 +59,27 @@ Input Validation & Modality Router
 
 ---
 
-## 3. Modality Availability Matrix (Held-out Test Cohort)
+## 3. Modality Availability Matrix (Live Prototype — Synthetic-Paired Demo, Held-out Test `N = 46`)
 
-| Modality Combination | Availability Mask $[a_P, a_B, a_E]$ | AUROC | Sensitivity | Specificity | F1 Score | ECE |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Patient only** | `[1.0, 0.0, 0.0]` | 0.8400 | 0.0000 | 1.0000 | 0.0000 | 0.3405 |
-| **Patient + Blood** | `[1.0, 1.0, 0.0]` | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0434 |
-| **Patient + ECG** | `[1.0, 0.0, 1.0]` | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0015 |
-| **Patient + Blood + ECG** | `[1.0, 1.0, 1.0]` | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.0017 |
+> **Data Caveat:** `data_mode = synthetic_paired_demo`. Real tabular records come from UCI Cleveland, while paired blood/ECG fixtures are synthesized for end-to-end UI workflow demonstration. For real-patient validation metrics, see **Section 8** below.
 
-- **Tabular Baseline (XGBoost):** AUROC = 0.9333, F1 = 0.7907, Accuracy = 0.8043.
-- **Learned Temperature:** $T = 1.1258$, Validation ECE = $0.0017$.
+| Modality Combination | Availability Mask $[a_P, a_B, a_E]$ | AUROC | AUPRC | Sensitivity | Specificity | F1 Score | Brier | ECE | Val Thresh | Val Temp $T$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Patient only** | `[1.0, 0.0, 0.0]` | 0.8971 | 0.8808 | 0.9524 | 0.6800 | 0.8163 | 0.1300 | 0.1086 | 0.3391 | 0.9327 |
+| **Patient + Blood** | `[1.0, 1.0, 0.0]` | 0.9086 | 0.8918 | 0.9524 | 0.6800 | 0.8163 | 0.1267 | 0.1086 | 0.3365 | 0.8794 |
+| **Patient + ECG** | `[1.0, 0.0, 1.0]` | 0.9467 | 0.9512 | 0.8571 | 0.8800 | 0.8571 | 0.1159 | 0.1108 | 0.6523 | 0.8003 |
+| **Patient + Blood + ECG** | `[1.0, 1.0, 1.0]` | 0.9524 | 0.9558 | 0.9524 | 0.7200 | 0.8333 | 0.1122 | 0.1505 | 0.3884 | 0.7593 |
+
+- **Tabular Baseline (XGBoost, UCI real data):** `AUROC = 0.9333`, `Sensitivity = 0.8095`, `Specificity = 0.8000`, `F1 = 0.7907`, `Brier = 0.1077`.
+- **Global Fallback Temperature:** $T = 0.8439$, **Validation ECE:** $0.0908$ (per-mask $T$ and thresholds fitted strictly on validation).
+- **5-Fold Stratified CV (mean ± std):** All-3 `AUROC = 0.8965 ± 0.0206`, `F1 = 0.7812 ± 0.0461`, `ECE = 0.1135 ± 0.0327` (see [docs/experiment_results.md](docs/experiment_results.md)).
+
+### 3.1 Multi-Doctor Authentication & Panel Isolation
+
+- **Strict JWT Bearer Auth:** Protected API endpoints require a valid Bearer token (`401 Unauthorized` if missing or expired — no anonymous auto-login fallback).
+- **Per-Doctor Workspaces:** Self-registered accounts (`POST /auth/register`) are forced to `role="doctor"` and isolated strictly to their own patient panel (`Patient.created_by == current_user.id`). Cross-doctor record access returns `403 Forbidden`.
+- **Demo Onboarding:** Sign in with the pre-seeded account (`doctor@hospital.org` / `doctor123`) **or** register a new doctor account and click **Load 3 Demo Cases** (`POST /patients/seed-demo`) inside your empty panel.
+- **Upload & CORS Hardening:** Uploaded files are basename-sanitized and capped at `10 MB`; CORS uses explicit origins from `CORS_ORIGINS` (compatible with credentialed JWT requests).
 
 ---
 
@@ -215,4 +225,22 @@ Alongside the live prototype backend (`models/artifacts/fusion_model.pt`), isola
   - Held-out Fold 10 (`n = 1,891`): **Adaptive Attention Meta + 12-Lead ECG `AUROC 0.9578 ± 0.0012` (95% CI `[0.9479, 0.9642]`)**, **`F1 0.8863 ± 0.0040`**, **`ECE 0.0185 ± 0.0031`** (best val epoch `23/25`, train−val AUROC gap `-0.0275`).
   - **1-Lead wearable fallback:** **`AUROC 0.9105`**, **`ECE 0.0334`**; high-power subgroup fairness (`n = 475–965` per bracket, **ECE `< 0.043` in every sex & age group**); Split Conformal coverage **`89.6%`** (`1.7%` uncertain).
 - **Ready-to-Run 3-Modality MIMIC-IV + MIMIC-IV-ECG CLI:** `ml/train_mimic_3modality.py` (joins `subject_id`/`hadm_id` with natural missingness masks once PhysioNet credentialed files are placed locally).
+
+---
+
+## 9. Observed Performance Gaps (from Research Figures) & How to Improve Them
+
+1. **Age `< 50` Sensitivity Dip (`fig4_fairness_leads.png`, PTB-XL `n = 1,891`):**
+   - *Observed:* Sensitivity drops to **`0.662`** (Specificity `0.965`) vs. **`0.930`** for Age `≥ 65` — a **26.7 pp sensitivity gap** under a single global threshold (`0.413`), driven by strong prevalence shift (`16.2%` positive in `< 50` vs. `72.6%` in `≥ 65`).
+   - *How to improve:* Apply **age-stratified / Equalized-Odds operating thresholds** tuned on validation, or train with **focal / prevalence-balanced loss** when screening younger adults.
+2. **Cross-Hospital External Drop (`fig5_uci_loho.png`, UCI Leave-One-Hospital-Out):**
+   - *Observed:* `Cleveland` (`AUROC 0.84, ECE 0.06`) and `Hungarian` (`AUROC 0.88, ECE 0.07`) generalize well, but **`Switzerland`** drops to **`AUROC 0.67, ECE 0.29`** and **`VA Long Beach`** to **`AUROC 0.73, ECE 0.12`**.
+   - *How to improve:* Add **prior-shift / prevalence recalibration** (EM prior adjustment or target-site temperature scaling), since Switzerland has `93.5%` disease prevalence and severe missingness (`24.8%` overall; `chol` largely absent), and VA has `30.5%` missing View B. Pair with Split Conformal triage so out-of-distribution cases defer to clinician review.
+3. **12-Lead vs. 1-Lead Wearable Gap (`fig3_lead_dropout.png`):**
+   - *Observed:* Lead-dropout already closed most of the collapse (`AUROC 0.71 → 0.91`, `ECE 0.45 → 0.03` on full PTB-XL), leaving a `~0.05` AUROC gap vs. 12-lead (`0.96`) because inferior/lateral leads (`AVF` 12.2%, `V6` 9.7%, `V5` 8.5%) are absent in single-lead recordings.
+   - *How to improve:* Fine-tune with **3-lead / patch-ECG configurations** (I + II + V2/V5) or self-supervised masked lead reconstruction.
+4. **Learning Curve Note (`fig2_learning_curve.png`):**
+   - `Val AUROC` (`0.9625`) remains above `Train AUROC` (`0.9350`) with `Val Loss` below `Train Loss` — expected because training applies stochastic modality dropout, lead dropout, and encoder dropout while validation evaluates clean 12-lead inputs.
+5. **Ablation Parity on Large/Clean Splits:**
+   - On full PTB-XL, **Uniform Average** (`0.9587`) slightly edges **Adaptive Attention** (`0.9578`), and on UCI `N = 920` tabular data, **Logistic Regression** (`0.9005`) beats deep fusion (`0.8848`). Frame this transparently: learned attention adds interpretable per-patient weighting and flexible missing-modality routing without retraining.
 

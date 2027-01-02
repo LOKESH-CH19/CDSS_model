@@ -173,6 +173,49 @@ def explain_patient_factors(
     return factors[:5]
 
 
+def derive_clinical_metadata(
+    modalities_used: List[str],
+    risk_level: str,
+    metadata: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Derives live calibration parameters, next-best test guidance, and triage priority."""
+    used = set(modalities_used or ["patient"])
+    p_a = 1.0 if "patient" in used else 0.0
+    b_a = 1.0 if "blood" in used else 0.0
+    e_a = 1.0 if "ecg" in used else 0.0
+    mask_key = mask_to_key([p_a, b_a, e_a])
+
+    per_mask_temps = metadata.get("per_mask_temperatures", {})
+    per_mask_thr = metadata.get("per_mask_thresholds", {})
+    cal_temp = per_mask_temps.get(mask_key, metadata.get("temperature"))
+    op_thr = per_mask_thr.get(mask_key)
+
+    if "ecg" not in used and "blood" not in used:
+        next_test = "Order 12-lead ECG and fasting lipid/glycemic blood panel to maximize multimodal diagnostic precision."
+    elif "ecg" not in used:
+        next_test = "Order 12-lead ECG to evaluate ST-T morphology and improve discrimination/confidence."
+    elif "blood" not in used:
+        next_test = "Order fasting lipid panel (LDL/HDL/TG), glucose, HbA1c, and hs-CRP to refine metabolic risk."
+    else:
+        next_test = None
+
+    if risk_level == "High":
+        triage = "Urgent Cardiology Review"
+    elif risk_level == "Moderate":
+        triage = "Follow-up & Additional Workup" if next_test else "3-Month Preventive Review"
+    else:
+        triage = "Complete Missing Workup" if next_test else "Routine Preventive Screening"
+
+    return {
+        "data_mode": metadata.get("data_mode", "synthetic_paired_demo"),
+        "mask_key": mask_key,
+        "calibration_temp": round(float(cal_temp), 4) if cal_temp is not None else None,
+        "operating_threshold": round(float(op_thr), 4) if op_thr is not None else None,
+        "recommended_next_test": next_test,
+        "triage_priority": triage,
+    }
+
+
 async def run_assessment_prediction(visit_id: str, db: AsyncSession) -> PredictResponse:
     """
     Core end-to-end inference flow for an assessment visit.
@@ -324,6 +367,12 @@ async def run_assessment_prediction(visit_id: str, db: AsyncSession) -> PredictR
     await db.commit()
     await db.refresh(prediction)
 
+    clinical_meta = derive_clinical_metadata(
+        modalities_used=modalities_used,
+        risk_level=risk_level,
+        metadata=mgr.metadata,
+    )
+
     return PredictResponse(
         prediction_id=prediction.id,
         visit_id=visit.id,
@@ -340,5 +389,11 @@ async def run_assessment_prediction(visit_id: str, db: AsyncSession) -> PredictR
         ecg_saliency=ECGSaliencyInfo(**ecg_saliency_dict) if ecg_saliency_dict else None,
         recommendations=recommendations_list,
         model_version=mgr.metadata.get("version", "fusion-v1.0"),
+        data_mode=clinical_meta["data_mode"],
+        mask_key=clinical_meta["mask_key"],
+        calibration_temp=clinical_meta["calibration_temp"],
+        operating_threshold=clinical_meta["operating_threshold"],
+        recommended_next_test=clinical_meta["recommended_next_test"],
+        triage_priority=clinical_meta["triage_priority"],
         created_at=prediction.created_at,
     )

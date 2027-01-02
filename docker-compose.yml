@@ -24,8 +24,8 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql+asyncpg://cdss_user:devpassword123@db:5432/cdss_db
-      - SECRET_KEY=secure-secret-key-change-in-production
-      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173
+      - SECRET_KEY=${SECRET_KEY:-cdss-dev-only-secret-change-in-production-env}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173}
     depends_on:
       - db
 

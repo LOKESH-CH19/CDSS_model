@@ -14,15 +14,15 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     
     # JWT & Auth
-    SECRET_KEY: str = "cdss-multimodal-secret-key-super-secure-change-in-prod"
+    SECRET_KEY: str = "cdss-dev-only-secret-change-in-production-env"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
     
     # Database
     DATABASE_URL: str = "sqlite+aiosqlite:///./cdss.db"
     
-    # CORS
-    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000,*"
+    # CORS (explicit origins required when allow_credentials=True)
+    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:5174,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:3000"
     
     # Storage
     UPLOAD_DIR: str = str(REPO_ROOT / "backend" / "uploads")

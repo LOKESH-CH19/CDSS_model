@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Heart, Stethoscope, Users } from 'lucide-react';
-import { checkHealth, fetchMe, getCurrentUser } from '../api';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { BarChart3, Heart, LogOut, Stethoscope, Users } from 'lucide-react';
+import { checkHealth } from '../api';
+import { useAuth } from '../context/AuthContext';
 
 export const Navbar: React.FC = () => {
   const location = useLocation();
-  const [userName, setUserName] = useState<string>(getCurrentUser()?.name || 'Dr. Eleanor Vance, MD');
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking');
 
   useEffect(() => {
@@ -13,14 +15,7 @@ export const Navbar: React.FC = () => {
     const check = async () => {
       try {
         await checkHealth();
-        if (!active) return;
-        setApiStatus('online');
-        try {
-          const me = await fetchMe();
-          if (active && me?.name) setUserName(me.name);
-        } catch {
-          // keep cached user label
-        }
+        if (active) setApiStatus('online');
       } catch {
         if (active) setApiStatus('offline');
       }
@@ -34,12 +29,17 @@ export const Navbar: React.FC = () => {
   }, []);
 
   const navItems = [
-    { path: '/', label: 'Dashboard', icon: Users },
-    { path: '/model-info', label: 'Evaluation Matrix', icon: BarChart3 },
+    { path: '/', label: 'Patient Worklist', icon: Users },
+    { path: '/model-info', label: 'Model & Benchmarks', icon: BarChart3 },
   ];
 
   const isRouteActive = (path: string) =>
     path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
+
+  const handleSignOut = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <header className="navbar">
@@ -51,7 +51,7 @@ export const Navbar: React.FC = () => {
           <div className="brand-text">
             <div className="brand-title-row">
               <span className="brand-title">Adaptive Multimodal CDSS</span>
-              <span className="badge badge-sky badge--xs">v1.0 Research</span>
+              <span className="badge badge-sky badge--xs">Demo Model v1.0</span>
             </div>
             <span className="brand-subtitle">Cardiovascular Risk Decision Support</span>
           </div>
@@ -101,15 +101,26 @@ export const Navbar: React.FC = () => {
             </span>
           </div>
 
-          <div className="clinician-chip">
+          <div className="clinician-chip" title={user?.email || ''}>
             <div className="clinician-avatar">
               <Stethoscope size={16} />
             </div>
             <div className="clinician-meta">
-              <span className="clinician-name">{userName}</span>
-              <span className="clinician-role">Cardiology Specialist</span>
+              <span className="clinician-name">{user?.name || user?.email || 'Clinician'}</span>
+              <span className="clinician-role">{user?.email || 'Private Panel'}</span>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="btn btn-secondary btn--sm"
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <LogOut size={14} />
+            <span className="signout-label">Sign Out</span>
+          </button>
         </div>
       </div>
 

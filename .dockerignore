@@ -1,0 +1,49 @@
+# Git & editor metadata
+.git
+.gitignore
+.github
+.vscode
+.idea
+~$*
+
+# Local secrets & databases
+.env
+.env.local
+*.db
+*.sqlite
+
+# Python environments & caches
+.conda/
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Frontend build & deps (built in frontend/Dockerfile separately)
+frontend/node_modules/
+frontend/dist/
+node_modules/
+
+# Heavy raw datasets & retraining caches (~1.38 GB saved)
+datasets/raw/ptbxl/
+datasets/raw/*
+!datasets/raw/.gitkeep
+!datasets/raw/uci_heart.csv
+!datasets/raw/uci_heart_multicohort.csv
+datasets/synthetic/*.npz
+models/research/ptbxl_full/*.npy
+
+# Leftover local demo uploads
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Paper drafts & figures (not needed at runtime)
+FINAL_IEEE_RESEARCH_PAPER/
+docs/figures_v2/
+docs/figures_exact_v2/
+Project_Progress_Report.docx

@@ -14,8 +14,8 @@ class UserLogin(BaseModel):
 
 class UserRegister(BaseModel):
     email: EmailStr
-    password: str
-    name: str = "Dr. Clinician"
+    password: str = Field(..., min_length=6, max_length=72, description="Minimum 6 characters")
+    name: str = Field(..., min_length=2, max_length=120)
     role: str = "doctor"
 
 
@@ -141,6 +141,12 @@ class PredictResponse(BaseModel):
     ecg_saliency: Optional[ECGSaliencyInfo] = None
     recommendations: List[str]
     model_version: str
+    data_mode: str = "synthetic_paired_demo"
+    mask_key: Optional[str] = None
+    calibration_temp: Optional[float] = None
+    operating_threshold: Optional[float] = None
+    recommended_next_test: Optional[str] = None
+    triage_priority: Optional[str] = None
     created_at: datetime
     disclaimer: str = (
         "This is an educational decision-support research prototype, NOT a medical diagnosis. "

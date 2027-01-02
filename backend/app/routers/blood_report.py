@@ -13,12 +13,14 @@ from backend.app.core.config import settings
 from backend.app.db import get_db
 from backend.app.models import BloodReport, User, Visit
 from backend.app.routers.auth import get_current_user
+from backend.app.routers.patients import ensure_patient_access
 from backend.app.schemas import BloodReportResponse, BloodReportUpdate
 from ml.pipelines.blood_pipeline import parse_blood_report
 
 router = APIRouter(prefix="/blood-report", tags=["Blood Report OCR"])
 UPLOAD_DIR = Path(settings.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 @router.post("/upload", response_model=BloodReportResponse)
@@ -28,25 +30,31 @@ async def upload_blood_report(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Validate visit
+    # Validate visit & ownership
     res = await db.execute(
-        select(Visit).where(Visit.id == visit_id).options(selectinload(Visit.blood_report))
+        select(Visit)
+        .where(Visit.id == visit_id)
+        .options(selectinload(Visit.blood_report), selectinload(Visit.patient))
     )
     visit = res.scalar_one_or_none()
     if not visit:
         raise HTTPException(status_code=404, detail="Visit encounter not found.")
+    ensure_patient_access(visit.patient, current_user)
 
     contents = await file.read()
     if len(contents) == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Uploaded file exceeds 10 MB limit.")
 
-    # Save to disk
-    file_path = UPLOAD_DIR / f"blood_{visit_id}_{file.filename}"
+    # Save to disk using sanitized filename
+    safe_name = Path(file.filename or "blood_report.pdf").name
+    file_path = UPLOAD_DIR / f"blood_{visit_id}_{safe_name}"
     file_path.write_bytes(contents)
 
     # Parse with extraction pipeline
     try:
-        parsed = parse_blood_report(contents, filename=file.filename)
+        parsed = parse_blood_report(contents, filename=safe_name)
     except Exception as e:
         raise HTTPException(status_code=422, detail=f"Failed to process document: {str(e)}")
 
@@ -94,6 +102,14 @@ async def confirm_blood_values(
     current_user: User = Depends(get_current_user),
 ):
     """Allows doctor to review, edit, and confirm extracted blood values before running prediction."""
+    visit_res = await db.execute(
+        select(Visit).where(Visit.id == update_in.visit_id).options(selectinload(Visit.patient))
+    )
+    visit = visit_res.scalar_one_or_none()
+    if not visit:
+        raise HTTPException(status_code=404, detail="Visit encounter not found.")
+    ensure_patient_access(visit.patient, current_user)
+
     res = await db.execute(
         select(BloodReport).where(BloodReport.visit_id == update_in.visit_id)
     )

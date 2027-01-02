@@ -10,8 +10,13 @@ from sqlalchemy.orm import selectinload
 from backend.app.db import get_db
 from backend.app.models import RiskPrediction, User, Visit
 from backend.app.routers.auth import get_current_user
+from backend.app.routers.patients import ensure_patient_access
 from backend.app.schemas import PredictRequest, PredictResponse
-from backend.app.services.inference import run_assessment_prediction
+from backend.app.services.inference import (
+    ModelManager,
+    derive_clinical_metadata,
+    run_assessment_prediction,
+)
 
 router = APIRouter(prefix="/risk", tags=["Cardiovascular Risk Prediction"])
 
@@ -22,6 +27,14 @@ async def predict_risk(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    visit_res = await db.execute(
+        select(Visit).where(Visit.id == req.visit_id).options(selectinload(Visit.patient))
+    )
+    visit = visit_res.scalar_one_or_none()
+    if not visit:
+        raise HTTPException(status_code=404, detail="Visit encounter not found.")
+    ensure_patient_access(visit.patient, current_user)
+
     try:
         response = await run_assessment_prediction(req.visit_id, db)
         return response
@@ -51,6 +64,15 @@ async def get_prediction_detail(
         raise HTTPException(status_code=404, detail="Prediction record not found.")
 
     patient = pred.visit.patient if pred.visit else None
+    if patient:
+        ensure_patient_access(patient, current_user)
+
+    mgr = ModelManager.get_instance()
+    clinical_meta = derive_clinical_metadata(
+        modalities_used=pred.modalities_used or ["patient"],
+        risk_level=pred.risk_level,
+        metadata=mgr.metadata,
+    )
 
     return {
         "prediction_id": pred.id,
@@ -69,6 +91,13 @@ async def get_prediction_detail(
         "top_factors": pred.top_factors,
         "ecg_saliency": pred.ecg_saliency,
         "recommendations": [r.text for r in pred.recommendations],
+        "model_version": mgr.metadata.get("version", "fusion-v1.0"),
+        "data_mode": clinical_meta["data_mode"],
+        "mask_key": clinical_meta["mask_key"],
+        "calibration_temp": clinical_meta["calibration_temp"],
+        "operating_threshold": clinical_meta["operating_threshold"],
+        "recommended_next_test": clinical_meta["recommended_next_test"],
+        "triage_priority": clinical_meta["triage_priority"],
         "created_at": pred.created_at,
         "disclaimer": (
             "This is an educational decision-support research prototype, NOT a medical diagnosis. "

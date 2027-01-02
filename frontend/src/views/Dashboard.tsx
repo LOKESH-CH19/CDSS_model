@@ -22,8 +22,12 @@ import {
   fetchPatients,
   PatientDetail,
   PatientItem,
+  seedDemoPatients,
 } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/Toast';
+
+type TriageFilter = 'all' | 'High' | 'Moderate' | 'Low' | 'partial' | 'pending';
 
 interface EnrichedPatient extends PatientItem {
   modalities: { patient: boolean; blood: boolean; ecg: boolean };
@@ -38,11 +42,14 @@ interface EnrichedPatient extends PatientItem {
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { user } = useAuth();
 
   const [patients, setPatients] = useState<EnrichedPatient[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [triageFilter, setTriageFilter] = useState<TriageFilter>('all');
+  const [seeding, setSeeding] = useState(false);
 
   const [showModal, setShowModal] = useState(false);
   const [newPatient, setNewPatient] = useState({
@@ -129,22 +136,62 @@ export const Dashboard: React.FC = () => {
     }
   };
 
-  const filteredPatients = patients.filter(
-    (p) =>
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.medical_record_number &&
-        p.medical_record_number.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const handleSeedDemo = async () => {
+    try {
+      setSeeding(true);
+      const res = await seedDemoPatients();
+      if (res.count > 0) {
+        showToast(`Added ${res.count} demo patient(s) to your private panel.`, 'success');
+      } else {
+        showToast('Demo cases are already present in your panel.', 'info');
+      }
+      await loadPatients();
+    } catch (err: any) {
+      showToast(err.message || 'Could not load demo patients.', 'error');
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const riskRank = (p: EnrichedPatient): number => {
+    if (!p.latestPrediction) return 3;
+    if (p.latestPrediction.risk_level === 'High') return 0;
+    if (p.latestPrediction.risk_level === 'Moderate') return 1;
+    return 2;
+  };
+
+  const isPartial = (p: EnrichedPatient) =>
+    !p.modalities.patient || !p.modalities.blood || !p.modalities.ecg;
+
+  const filteredPatients = patients
+    .filter((p) => {
+      const matchesQuery =
+        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (p.medical_record_number &&
+          p.medical_record_number.toLowerCase().includes(searchTerm.toLowerCase()));
+      if (!matchesQuery) return false;
+      if (triageFilter === 'all') return true;
+      if (triageFilter === 'partial') return isPartial(p);
+      if (triageFilter === 'pending') return !p.latestPrediction;
+      return p.latestPrediction?.risk_level === triageFilter;
+    })
+    .sort((a, b) => {
+      const diff = riskRank(a) - riskRank(b);
+      if (diff !== 0) return diff;
+      const probA = a.latestPrediction?.probability ?? -1;
+      const probB = b.latestPrediction?.probability ?? -1;
+      return probB - probA;
+    });
 
   // Dynamic KPIs derived from backend data
   const totalPatients = patients.length;
+  const highRiskCount = patients.filter((p) => p.latestPrediction?.risk_level === 'High').length;
+  const moderateRiskCount = patients.filter((p) => p.latestPrediction?.risk_level === 'Moderate').length;
+  const lowRiskCount = patients.filter((p) => p.latestPrediction?.risk_level === 'Low').length;
+  const pendingCount = patients.filter((p) => !p.latestPrediction).length;
   const activeEncounters = patients.filter((p) => Boolean(p.active_visit_id)).length;
-  const completeModalities = patients.filter(
-    (p) => p.modalities.patient && p.modalities.blood && p.modalities.ecg
-  ).length;
-  const missingModalityCases = patients.filter(
-    (p) => !p.modalities.patient || !p.modalities.blood || !p.modalities.ecg
-  ).length;
+  const completeModalities = patients.filter((p) => !isPartial(p)).length;
+  const missingModalityCases = patients.filter((p) => isPartial(p)).length;
 
   const robert = patients.find((p) => p.name === 'Robert Chen');
   const sarah = patients.find((p) => p.name === 'Sarah Jenkins');
@@ -158,16 +205,18 @@ export const Dashboard: React.FC = () => {
       <div className="page-header">
         <div className="page-header-copy">
           <div className="eyebrow-row">
-            <span className="badge badge-rose badge--xs">Research Prototype</span>
-            <span className="eyebrow-note">IEEE / B.Tech Implementation</span>
+            <span className="badge badge-sky badge--xs">Private Doctor Panel</span>
+            <span className="badge badge-amber badge--xs">Demo Inference (Synthetic-Paired)</span>
           </div>
-          <h1 className="page-title">Clinical Decision Support Portal</h1>
+          <h1 className="page-title">
+            {user?.name ? `${user.name} — Cardiology Worklist` : 'Cardiology Triage Worklist'}
+          </h1>
           <p className="page-subtitle">
-            Adaptive attention-weighted multimodal fusion across Patient Vitals, Blood Reports, and ECG waveforms.
+            Prioritized by cardiovascular risk tier. Missing diagnostic modalities are masked dynamically without blocking triage.
           </p>
         </div>
 
-        <div className="row">
+        <div className="row-wrap">
           <button
             type="button"
             onClick={loadPatients}
@@ -183,7 +232,7 @@ export const Dashboard: React.FC = () => {
             className="btn btn-primary"
           >
             <Plus size={16} />
-            Register New Patient
+            Register Patient
           </button>
         </div>
       </div>
@@ -217,11 +266,13 @@ export const Dashboard: React.FC = () => {
 
         <div className="kpi-card">
           <div>
-            <div className="kpi-label">Active Encounters</div>
-            <div className="kpi-value">{loading ? '—' : activeEncounters}</div>
-            <div className="kpi-meta">Ready for inference</div>
+            <div className="kpi-label">High-Risk Priority</div>
+            <div className="kpi-value" style={{ color: highRiskCount > 0 ? 'var(--accent-rose)' : undefined }}>
+              {loading ? '—' : highRiskCount}
+            </div>
+            <div className="kpi-meta">Needs urgent review</div>
           </div>
-          <div className="kpi-icon kpi-icon--emerald">
+          <div className="kpi-icon kpi-icon--rose">
             <Activity size={20} />
           </div>
         </div>
@@ -232,7 +283,7 @@ export const Dashboard: React.FC = () => {
             <div className="kpi-value">{loading ? '—' : completeModalities}</div>
             <div className="kpi-meta">Vitals + Blood + ECG</div>
           </div>
-          <div className="kpi-icon kpi-icon--violet">
+          <div className="kpi-icon kpi-icon--emerald">
             <Layers size={20} />
           </div>
         </div>
@@ -241,7 +292,7 @@ export const Dashboard: React.FC = () => {
           <div>
             <div className="kpi-label">Partial Modalities</div>
             <div className="kpi-value">{loading ? '—' : missingModalityCases}</div>
-            <div className="kpi-meta">Adaptive masking active</div>
+            <div className="kpi-meta">{activeEncounters} active encounters</div>
           </div>
           <div className="kpi-icon kpi-icon--amber">
             <ShieldAlert size={20} />
@@ -249,15 +300,17 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Featured Evaluation Personas */}
+      {/* Featured Evaluation Personas (only shown when present in this doctor's panel) */}
+      {(robert || sarah) && (
       <section className="stack-sm">
         <div className="section-kicker">
           <Sparkles size={15} />
-          <span>Featured Evaluation Personas</span>
+          <span>Featured Evaluation Cases</span>
         </div>
 
         <div className="grid grid-cols-2">
           {/* Robert Chen */}
+          {robert && (
           <div className="card card--interactive card--accent-sky persona-card">
             <div className="persona-top">
               <div className="persona-body">
@@ -308,8 +361,10 @@ export const Dashboard: React.FC = () => {
               </button>
             </div>
           </div>
+          )}
 
           {/* Sarah Jenkins */}
+          {sarah && (
           <div className="card card--interactive card--accent-rose persona-card">
             <div className="persona-top">
               <div className="persona-body">
@@ -360,16 +415,18 @@ export const Dashboard: React.FC = () => {
               </button>
             </div>
           </div>
+          )}
         </div>
       </section>
+      )}
 
       {/* Registered Patient Directory */}
       <section className="card stack-md">
         <div className="section-header">
           <div>
-            <h2 className="section-title">Registered Patient Directory</h2>
+            <h2 className="section-title">Patient Triage Queue</h2>
             <p className="section-desc">
-              Manage patient intake, inspect modality availability, and launch longitudinal or assessment views.
+              Sorted by risk priority (High &rarr; Moderate &rarr; Low &rarr; Pending). Shows modality completeness and recommended next actions.
             </p>
           </div>
           <div className="search-box">
@@ -385,18 +442,65 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
 
+        {/* Triage Filter Bar */}
+        {patients.length > 0 && (
+          <div className="filter-chips" role="tablist" aria-label="Filter patients by triage status">
+            {(
+              [
+                { key: 'all', label: `All (${totalPatients})` },
+                { key: 'High', label: `High Risk (${highRiskCount})` },
+                { key: 'Moderate', label: `Moderate (${moderateRiskCount})` },
+                { key: 'Low', label: `Low (${lowRiskCount})` },
+                { key: 'partial', label: `Missing Modality (${missingModalityCases})` },
+                { key: 'pending', label: `Pending (${pendingCount})` },
+              ] as { key: TriageFilter; label: string }[]
+            ).map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                role="tab"
+                aria-selected={triageFilter === chip.key}
+                onClick={() => setTriageFilter(chip.key)}
+                className={`filter-chip${triageFilter === chip.key ? ' filter-chip--active' : ''}`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {loading ? (
           <div className="state-panel">
             <div className="spinner" />
             <span>Loading clinical records...</span>
           </div>
         ) : filteredPatients.length === 0 ? (
-          <div className="state-panel">
+          <div className="state-panel" style={{ gap: 14 }}>
             <span>
               {patients.length === 0
-                ? 'No patients registered yet. Register a patient to begin.'
-                : 'No patient records match your search query.'}
+                ? 'Your private patient panel is empty. Register your first patient or load the 3 showcase demo cases.'
+                : 'No patient records match your current search or triage filter.'}
             </span>
+            {patients.length === 0 && (
+              <div className="row-wrap" style={{ justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowModal(true)}
+                  className="btn btn-primary btn--sm"
+                >
+                  <Plus size={14} /> Register First Patient
+                </button>
+                <button
+                  type="button"
+                  disabled={seeding}
+                  onClick={handleSeedDemo}
+                  className="btn btn-secondary btn--sm"
+                >
+                  <Sparkles size={14} style={{ color: 'var(--accent-sky)' }} />
+                  {seeding ? 'Loading...' : 'Load 3 Demo Cases'}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="table-wrap">

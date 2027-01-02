@@ -36,10 +36,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS Middleware
+# CORS Middleware (uses explicit origins from settings for safe credentialed JWT requests)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Permits local Vite (5173), Next.js (3000), etc.
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

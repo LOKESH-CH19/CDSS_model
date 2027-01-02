@@ -30,6 +30,15 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      !endpoint.startsWith('/auth/login') &&
+      !endpoint.startsWith('/auth/register')
+    ) {
+      localStorage.removeItem('cdss_token');
+      localStorage.removeItem('cdss_user');
+      window.dispatchEvent(new Event('cdss:unauthorized'));
+    }
     let errorDetail = `Request failed (${response.status})`;
     try {
       const errJson = await response.json();
@@ -53,6 +62,13 @@ export async function checkHealth(): Promise<{ status: string; service: string; 
 }
 
 // Auth API
+export interface AuthUser {
+  id?: string;
+  email: string;
+  name: string;
+  role?: string;
+}
+
 export async function login(email: string, password: string) {
   const res = await apiRequest<{ access_token: string; user_email: string; user_name: string }>('/auth/login', {
     method: 'POST',
@@ -60,7 +76,18 @@ export async function login(email: string, password: string) {
     body: JSON.stringify({ email, password }),
   });
   localStorage.setItem('cdss_token', res.access_token);
-  localStorage.setItem('cdss_user', JSON.stringify({ email: res.user_email, name: res.user_name }));
+  localStorage.setItem('cdss_user', JSON.stringify({ email: res.user_email, name: res.user_name || res.user_email }));
+  return res;
+}
+
+export async function registerDoctor(name: string, email: string, password: string) {
+  const res = await apiRequest<{ access_token: string; user_email: string; user_name: string }>('/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password, role: 'doctor' }),
+  });
+  localStorage.setItem('cdss_token', res.access_token);
+  localStorage.setItem('cdss_user', JSON.stringify({ email: res.user_email, name: res.user_name || name }));
   return res;
 }
 
@@ -68,16 +95,18 @@ export async function fetchMe(): Promise<{ id: string; email: string; name: stri
   return apiRequest('/auth/me');
 }
 
-export function getCurrentUser() {
+export function getAuthToken(): string | null {
+  return localStorage.getItem('cdss_token');
+}
+
+export function getCurrentUser(): AuthUser | null {
   const raw = localStorage.getItem('cdss_user');
-  if (raw) {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
   }
-  return { name: 'Dr. Eleanor Vance, MD', email: 'doctor@hospital.org' };
 }
 
 export function logout() {
@@ -138,6 +167,12 @@ export async function createPatient(data: {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
+  });
+}
+
+export async function seedDemoPatients(): Promise<{ created: string[]; count: number }> {
+  return apiRequest<{ created: string[]; count: number }>('/patients/seed-demo', {
+    method: 'POST',
   });
 }
 
@@ -306,6 +341,12 @@ export interface PredictResult {
   ecg_saliency?: ECGSaliencyInfo | null;
   recommendations: string[];
   model_version: string;
+  data_mode?: string;
+  mask_key?: string | null;
+  calibration_temp?: number | null;
+  operating_threshold?: number | null;
+  recommended_next_test?: string | null;
+  triage_priority?: string | null;
   created_at: string;
   disclaimer: string;
 }
@@ -328,6 +369,12 @@ function normalizePrediction(raw: any): PredictResult {
     ecg_saliency: raw.ecg_saliency || null,
     recommendations: Array.isArray(raw.recommendations) ? raw.recommendations : [],
     model_version: raw.model_version || 'fusion-v1.0',
+    data_mode: raw.data_mode || 'synthetic_paired_demo',
+    mask_key: raw.mask_key ?? null,
+    calibration_temp: raw.calibration_temp ?? null,
+    operating_threshold: raw.operating_threshold ?? null,
+    recommended_next_test: raw.recommended_next_test ?? null,
+    triage_priority: raw.triage_priority ?? null,
     created_at: raw.created_at,
     disclaimer:
       raw.disclaimer ||

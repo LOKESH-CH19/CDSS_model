@@ -72,13 +72,16 @@ export const ExplainabilityView: React.FC = () => {
   }));
 
   const learnedTemp =
-    modelInfo?.learned_temperature !== undefined
+    result.calibration_temp !== null && result.calibration_temp !== undefined
+      ? Number(result.calibration_temp).toFixed(4)
+      : modelInfo?.learned_temperature !== undefined
       ? Number(modelInfo.learned_temperature).toFixed(4)
-      : '1.12';
+      : 'N/A';
   const validationEce =
     modelInfo?.validation_ece !== undefined
       ? Number(modelInfo.validation_ece).toFixed(4)
-      : '< 0.05';
+      : 'N/A';
+  const activeMask = result.mask_key || modelInfo?.mask_key || null;
 
   return (
     <div className="page-container page-container--narrow">
@@ -201,6 +204,7 @@ export const ExplainabilityView: React.FC = () => {
               <span>Confidence Calibration (Guo et al. 2017)</span>
             </div>
             <div className="row-wrap">
+              {activeMask && <span className="badge badge-sky mono">Mask [{activeMask}]</span>}
               <span className="badge badge-violet mono">T = {learnedTemp}</span>
               <span className="badge badge-emerald mono">Val ECE = {validationEce}</span>
             </div>
